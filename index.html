@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#4338CA">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Phoneme Drill">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>発音練習アプリ</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:"Hiragino Sans","Noto Sans JP",sans-serif;background:#F5F6FA;min-height:100vh;overscroll-behavior:none}
+@keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.drill-card{transition:all 0.15s;cursor:pointer}
+.drill-card:active{transform:scale(0.96)}
+select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236B7280' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;padding-right:24px!important}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script>
+const PHONEMES = [
+  { key:"ae", ipa:"/æ/", kana:"アァ", color:"#DC2626", bg:"#FEF2F2", cat:"母音", sub:"短母音", label:"hat の a", hint:"口を横に大きく広げて短く「アァ」。日本語のアより口を横に引く。", words:[{word:"cat",phonetic:"/kæt/",kana:"キャット",meaning:"猫",highlight:"a"},{word:"hat",phonetic:"/hæt/",kana:"ハット",meaning:"帽子",highlight:"a"},{word:"bad",phonetic:"/bæd/",kana:"バッド",meaning:"悪い",highlight:"a"},{word:"man",phonetic:"/mæn/",kana:"マン",meaning:"男性",highlight:"a"},{word:"hand",phonetic:"/hænd/",kana:"ハンド",meaning:"手",highlight:"a"},{word:"apple",phonetic:"/æpl/",kana:"アップル",meaning:"りんご",highlight:"a"},{word:"black",phonetic:"/blæk/",kana:"ブラック",meaning:"黒",highlight:"a"},{word:"back",phonetic:"/bæk/",kana:"バック",meaning:"後ろ",highlight:"a"},{word:"ask",phonetic:"/æsk/",kana:"アスク",meaning:"尋ねる",highlight:"a"},{word:"happy",phonetic:"/hæpi/",kana:"ハッピー",meaning:"幸せな",highlight:"a"},{word:"lamp",phonetic:"/læmp/",kana:"ランプ",meaning:"ランプ",highlight:"a"},{word:"travel",phonetic:"/trævl/",kana:"トラベル",meaning:"旅行",highlight:"a"}], sentences:[{en:"The black cat sat on a flat mat.",ja:"黒い猫が平らなマットの上に座った。"},{en:"Can you ask the man with the tan hat?",ja:"タンの帽子をかぶった男性に聞けますか？"},{en:"She grabbed an apple from the back of the bag.",ja:"彼女はバッグの後ろからりんごを取り出した。"},{en:"That band played jazz at the last dance.",ja:"そのバンドは最後のダンスでジャズを演奏した。"},{en:"His happy laugh had a natural magic.",ja:"彼の幸せそうな笑いは自然な魔法のようだった。"}] },
+  { key:"wedge", ipa:"/ʌ/", kana:"ア", color:"#2563EB", bg:"#EFF6FF", cat:"母音", sub:"短母音", label:"bus の u", hint:"力を抜いた短い「ア」。お腹の底から出すイメージ。", words:[{word:"bus",phonetic:"/bʌs/",kana:"バス",meaning:"バス",highlight:"u"},{word:"cup",phonetic:"/kʌp/",kana:"カップ",meaning:"カップ",highlight:"u"},{word:"fun",phonetic:"/fʌn/",kana:"ファン",meaning:"楽しみ",highlight:"u"},{word:"run",phonetic:"/rʌn/",kana:"ラン",meaning:"走る",highlight:"u"},{word:"sun",phonetic:"/sʌn/",kana:"サン",meaning:"太陽",highlight:"u"},{word:"love",phonetic:"/lʌv/",kana:"ラヴ",meaning:"愛",highlight:"o"},{word:"come",phonetic:"/kʌm/",kana:"カム",meaning:"来る",highlight:"o"},{word:"blood",phonetic:"/blʌd/",kana:"ブラッド",meaning:"血",highlight:"oo"},{word:"money",phonetic:"/mʌni/",kana:"マニー",meaning:"お金",highlight:"o"},{word:"done",phonetic:"/dʌn/",kana:"ダン",meaning:"完了",highlight:"o"},{word:"much",phonetic:"/mʌtʃ/",kana:"マッチ",meaning:"とても",highlight:"u"},{word:"under",phonetic:"/ʌndər/",kana:"アンダー",meaning:"下に",highlight:"u"}], sentences:[{en:"The sun above us shines on the lovely bus.",ja:"私たちの上の太陽が素敵なバスを照らしている。"},{en:"Come and have some fun with your brother.",ja:"来て兄弟と楽しみなさい。"},{en:"Does your mother love honey butter cups?",ja:"あなたのお母さんははちみつバターカップが好きですか？"},{en:"He runs under the summer thunder clouds.",ja:"彼は夏の雷雲の下を走る。"},{en:"Much money was done up for the young couple.",ja:"若いカップルのために多額のお金が用意された。"}] },
+  { key:"aa", ipa:"/ɑ/", kana:"ア・オ", color:"#16A34A", bg:"#F0FDF4", cat:"母音", sub:"長母音", label:"box の o", hint:"口を縦に大きく開けて「アォ」。喉の奥から出す。", words:[{word:"box",phonetic:"/bɑks/",kana:"ボックス",meaning:"箱",highlight:"o"},{word:"hot",phonetic:"/hɑt/",kana:"ホット",meaning:"熱い",highlight:"o"},{word:"clock",phonetic:"/klɑk/",kana:"クロック",meaning:"時計",highlight:"o"},{word:"job",phonetic:"/dʒɑb/",kana:"ジョブ",meaning:"仕事",highlight:"o"},{word:"stop",phonetic:"/stɑp/",kana:"ストップ",meaning:"止まる",highlight:"o"},{word:"calm",phonetic:"/kɑm/",kana:"カーム",meaning:"穏やか",highlight:"al"},{word:"father",phonetic:"/fɑðər/",kana:"ファーザー",meaning:"父",highlight:"a"},{word:"wash",phonetic:"/wɑʃ/",kana:"ウォッシュ",meaning:"洗う",highlight:"a"},{word:"lot",phonetic:"/lɑt/",kana:"ロット",meaning:"たくさん",highlight:"o"},{word:"body",phonetic:"/bɑdi/",kana:"ボディ",meaning:"体",highlight:"o"},{word:"rock",phonetic:"/rɑk/",kana:"ロック",meaning:"岩",highlight:"o"},{word:"doctor",phonetic:"/dɑktər/",kana:"ドクター",meaning:"医師",highlight:"o"}], sentences:[{en:"The doctor got a job at the hot coffee shop.",ja:"医師は熱いコーヒーショップで仕事を得た。"},{en:"Stop the clock and watch the calm body of water.",ja:"時計を止めて穏やかな水面を見なさい。"},{en:"Father dropped a large rock in the box.",ja:"父は箱に大きな岩を落とした。"},{en:"A lot of doctors wash their hands properly.",ja:"多くの医師は正しく手を洗う。"},{en:"The hot dog shop was on the block.",ja:"ホットドッグショップは街区にあった。"}] },
+  { key:"ar", ipa:"/ɑːr/", kana:"アー", color:"#B45309", bg:"#FFFBEB", cat:"母音", sub:"R母音", label:"car の ar", hint:"口を開けながらRを意識して「アー」。舌を後ろに引く。", words:[{word:"car",phonetic:"/kɑːr/",kana:"カー",meaning:"車",highlight:"ar"},{word:"arm",phonetic:"/ɑːrm/",kana:"アーム",meaning:"腕",highlight:"ar"},{word:"park",phonetic:"/pɑːrk/",kana:"パーク",meaning:"公園",highlight:"ar"},{word:"heart",phonetic:"/hɑːrt/",kana:"ハート",meaning:"心",highlight:"ear"},{word:"farm",phonetic:"/fɑːrm/",kana:"ファーム",meaning:"農場",highlight:"ar"},{word:"dark",phonetic:"/dɑːrk/",kana:"ダーク",meaning:"暗い",highlight:"ar"},{word:"start",phonetic:"/stɑːrt/",kana:"スタート",meaning:"始める",highlight:"ar"},{word:"hard",phonetic:"/hɑːrd/",kana:"ハード",meaning:"難しい",highlight:"ar"},{word:"garden",phonetic:"/ɡɑːrdn/",kana:"ガーデン",meaning:"庭",highlight:"ar"},{word:"sharp",phonetic:"/ʃɑːrp/",kana:"シャープ",meaning:"鋭い",highlight:"ar"},{word:"artist",phonetic:"/ɑːrtɪst/",kana:"アーティスト",meaning:"芸術家",highlight:"ar"},{word:"target",phonetic:"/tɑːrɡɪt/",kana:"ターゲット",meaning:"目標",highlight:"ar"}], sentences:[{en:"Park the car in the large dark garden.",ja:"大きな暗い庭に車を駐車しなさい。"},{en:"The farmer started working hard on the farm.",ja:"農家は農場で一生懸命働き始めた。"},{en:"Her heart was as sharp as an artist's target.",ja:"彼女の心は芸術家のターゲットのように鋭かった。"},{en:"Mark parked far from the market bar.",ja:"マークはマーケットのバーから遠くに駐車した。"},{en:"The dark star in the garden sparked my heart.",ja:"庭の暗い星が私の心に火を灯した。"}] },
+  { key:"er", ipa:"/ɜː/", kana:"アー", color:"#0E7490", bg:"#ECFEFF", cat:"母音", sub:"R母音", label:"bird の ir", hint:"唇を丸めずRを意識しながら「アー」。曖昧母音とも呼ばれる。", words:[{word:"bird",phonetic:"/bɜːrd/",kana:"バード",meaning:"鳥",highlight:"ir"},{word:"her",phonetic:"/hɜːr/",kana:"ハー",meaning:"彼女の",highlight:"er"},{word:"word",phonetic:"/wɜːrd/",kana:"ワード",meaning:"言葉",highlight:"or"},{word:"nurse",phonetic:"/nɜːrs/",kana:"ナース",meaning:"看護師",highlight:"ur"},{word:"first",phonetic:"/fɜːrst/",kana:"ファースト",meaning:"最初の",highlight:"ir"},{word:"learn",phonetic:"/lɜːrn/",kana:"ラーン",meaning:"学ぶ",highlight:"ear"},{word:"turn",phonetic:"/tɜːrn/",kana:"ターン",meaning:"曲がる",highlight:"ur"},{word:"burn",phonetic:"/bɜːrn/",kana:"バーン",meaning:"燃える",highlight:"ur"},{word:"earth",phonetic:"/ɜːrθ/",kana:"アース",meaning:"地球",highlight:"ear"},{word:"heard",phonetic:"/hɜːrd/",kana:"ハード",meaning:"聞こえた",highlight:"ear"},{word:"world",phonetic:"/wɜːrld/",kana:"ワールド",meaning:"世界",highlight:"or"},{word:"girl",phonetic:"/ɡɜːrl/",kana:"ガール",meaning:"女の子",highlight:"ir"}], sentences:[{en:"The bird perched on the first branch I heard.",ja:"私が聞いた最初の枝に鳥が止まった。"},{en:"Her nurse learned to turn the world concerns.",ja:"彼女の看護師は世界の懸念に対処することを学んだ。"},{en:"The girl worked hard to earn her first words.",ja:"その女の子は最初の言葉を学ぶために一生懸命働いた。"},{en:"Search for the bird near the earth and dirt.",ja:"地面と土の近くで鳥を探しなさい。"},{en:"She heard that the earth turns and burns.",ja:"彼女は地球が回り燃えていることを聞いた。"}] },
+  { key:"orv", ipa:"/ɔːr/", kana:"オーア", color:"#BE185D", bg:"#FDF2F8", cat:"母音", sub:"R母音", label:"door の oor", hint:"唇を丸めてRを意識しながら「オーア」。", words:[{word:"door",phonetic:"/dɔːr/",kana:"ドア",meaning:"ドア",highlight:"oor"},{word:"more",phonetic:"/mɔːr/",kana:"モア",meaning:"もっと",highlight:"ore"},{word:"floor",phonetic:"/flɔːr/",kana:"フロア",meaning:"床",highlight:"oor"},{word:"store",phonetic:"/stɔːr/",kana:"ストア",meaning:"店",highlight:"ore"},{word:"before",phonetic:"/bɪfɔːr/",kana:"ビフォア",meaning:"前に",highlight:"ore"},{word:"force",phonetic:"/fɔːrs/",kana:"フォース",meaning:"力",highlight:"or"},{word:"sport",phonetic:"/spɔːrt/",kana:"スポーツ",meaning:"スポーツ",highlight:"or"},{word:"north",phonetic:"/nɔːrθ/",kana:"ノース",meaning:"北",highlight:"or"},{word:"score",phonetic:"/skɔːr/",kana:"スコア",meaning:"点数",highlight:"ore"},{word:"explore",phonetic:"/ɪksplɔːr/",kana:"エクスプロア",meaning:"探索する",highlight:"ore"},{word:"shore",phonetic:"/ʃɔːr/",kana:"ショア",meaning:"岸",highlight:"ore"},{word:"born",phonetic:"/bɔːrn/",kana:"ボーン",meaning:"生まれた",highlight:"or"}], sentences:[{en:"Before you explore more, close the store door.",ja:"さらに探索する前に、店のドアを閉めなさい。"},{en:"The sport score before halftime was four to four.",ja:"ハーフタイム前のスコアは4対4だった。"},{en:"More people were born near the northern shore.",ja:"北の岸近くでより多くの人が生まれた。"},{en:"Force your way through the door to the floor.",ja:"ドアを通り床まで進みなさい。"},{en:"Explore the shore before the storm in the north.",ja:"北の嵐の前に岸を探索しなさい。"}] },
+  { key:"ow", ipa:"/oʊ/", kana:"オウ", color:"#EA580C", bg:"#FFF7ED", cat:"母音", sub:"二重母音", label:"go の o", hint:"「オ」から「ウ」へ唇を丸めながら滑らかに移行。", words:[{word:"go",phonetic:"/ɡoʊ/",kana:"ゴウ",meaning:"行く",highlight:"o"},{word:"home",phonetic:"/hoʊm/",kana:"ホウム",meaning:"家",highlight:"o"},{word:"know",phonetic:"/noʊ/",kana:"ノウ",meaning:"知る",highlight:"ow"},{word:"phone",phonetic:"/foʊn/",kana:"フォウン",meaning:"電話",highlight:"o"},{word:"cold",phonetic:"/koʊld/",kana:"コウルド",meaning:"寒い",highlight:"o"},{word:"road",phonetic:"/roʊd/",kana:"ロウド",meaning:"道",highlight:"oa"},{word:"stone",phonetic:"/stoʊn/",kana:"ストウン",meaning:"石",highlight:"o"},{word:"coast",phonetic:"/koʊst/",kana:"コウスト",meaning:"海岸",highlight:"oa"},{word:"open",phonetic:"/oʊpən/",kana:"オウペン",meaning:"開ける",highlight:"o"},{word:"below",phonetic:"/bɪloʊ/",kana:"ビロウ",meaning:"下に",highlight:"ow"},{word:"grow",phonetic:"/ɡroʊ/",kana:"グロウ",meaning:"育つ",highlight:"ow"},{word:"alone",phonetic:"/əloʊn/",kana:"アロウン",meaning:"一人で",highlight:"o"}], sentences:[{en:"Go home along the cold road by the coast.",ja:"海岸沿いの寒い道に沿って家に帰りなさい。"},{en:"I know the phone below is an old stone model.",ja:"下の電話が古いストーンモデルだと知っている。"},{en:"Open the window and let the cold air flow.",ja:"窓を開けて冷たい空気を流しなさい。"},{en:"She chose to grow flowers alone near her home.",ja:"彼女は家の近くで一人で花を育てることを選んだ。"},{en:"Most boats float close to the whole coastal road.",ja:"ほとんどのボートは海岸沿いの道の近くに浮かんでいる。"}] },
+  { key:"ay", ipa:"/eɪ/", kana:"エーイ", color:"#7C3AED", bg:"#F5F3FF", cat:"母音", sub:"二重母音", label:"rain の ai", hint:"「エー」から「イ」へ口を横に引きながら滑らかに移行。", words:[{word:"age",phonetic:"/eɪdʒ/",kana:"エイジ",meaning:"年齢",highlight:"a"},{word:"rain",phonetic:"/reɪn/",kana:"レイン",meaning:"雨",highlight:"ai"},{word:"day",phonetic:"/deɪ/",kana:"デイ",meaning:"日",highlight:"ay"},{word:"make",phonetic:"/meɪk/",kana:"メイク",meaning:"作る",highlight:"a"},{word:"play",phonetic:"/pleɪ/",kana:"プレイ",meaning:"遊ぶ",highlight:"ay"},{word:"name",phonetic:"/neɪm/",kana:"ネイム",meaning:"名前",highlight:"a"},{word:"face",phonetic:"/feɪs/",kana:"フェイス",meaning:"顔",highlight:"a"},{word:"late",phonetic:"/leɪt/",kana:"レイト",meaning:"遅い",highlight:"a"},{word:"great",phonetic:"/ɡreɪt/",kana:"グレイト",meaning:"偉大な",highlight:"ea"},{word:"eight",phonetic:"/eɪt/",kana:"エイト",meaning:"8",highlight:"eigh"},{word:"space",phonetic:"/speɪs/",kana:"スペイス",meaning:"空間",highlight:"a"},{word:"wait",phonetic:"/weɪt/",kana:"ウェイト",meaning:"待つ",highlight:"ai"}], sentences:[{en:"Wait! They say the rain came late today.",ja:"待って！今日は雨が遅れて降ってきたそうだ。"},{en:"Make a great name for yourself in this age.",ja:"この時代に自分の名声を作りなさい。"},{en:"They played in the rain all day on the lake.",ja:"彼らは湖で一日中雨の中で遊んだ。"},{en:"The brave lady came to face the great stage.",ja:"その勇敢な女性は偉大な舞台に立ち向かいに来た。"},{en:"Eight planes came late to the space base.",ja:"8機の飛行機が宇宙基地に遅れて着いた。"}] },
+  { key:"thv", ipa:"/ð/", kana:"ザ行", color:"#0891B2", bg:"#ECFEFF", cat:"子音", sub:"摩擦音", label:"the の th", hint:"舌先を上の歯と下の歯の間に軽く挟んで声を出す。", words:[{word:"the",phonetic:"/ðə/",kana:"ザ",meaning:"その",highlight:"th"},{word:"this",phonetic:"/ðɪs/",kana:"ジス",meaning:"これ",highlight:"th"},{word:"that",phonetic:"/ðæt/",kana:"ザット",meaning:"あれ",highlight:"th"},{word:"them",phonetic:"/ðem/",kana:"ゼム",meaning:"彼らを",highlight:"th"},{word:"then",phonetic:"/ðen/",kana:"ゼン",meaning:"それから",highlight:"th"},{word:"there",phonetic:"/ðer/",kana:"ゼア",meaning:"そこに",highlight:"th"},{word:"these",phonetic:"/ðiːz/",kana:"ジーズ",meaning:"これら",highlight:"th"},{word:"though",phonetic:"/ðoʊ/",kana:"ゾウ",meaning:"けれども",highlight:"th"},{word:"with",phonetic:"/wɪð/",kana:"ウィズ",meaning:"〜と一緒に",highlight:"th"},{word:"breathe",phonetic:"/briːð/",kana:"ブリーズ",meaning:"呼吸する",highlight:"th"},{word:"weather",phonetic:"/weðər/",kana:"ウェザー",meaning:"天気",highlight:"th"},{word:"other",phonetic:"/ʌðər/",kana:"アザー",meaning:"他の",highlight:"th"}], sentences:[{en:"This and that are there with them.",ja:"これとあれは彼らと一緒にそこにある。"},{en:"Though the weather is bad, breathe and relax.",ja:"天気が悪くても、呼吸してリラックスしなさい。"},{en:"They gathered together near the southern border.",ja:"彼らは南の国境近くに集まった。"},{en:"The other mothers bathed the babies together.",ja:"他の母親たちが一緒に赤ちゃんをお風呂に入れた。"},{en:"These feathers belong to the brother over there.",ja:"これらの羽はあそこにいる兄弟のものだ。"}] },
+  { key:"thf", ipa:"/θ/", kana:"サ行", color:"#0369A1", bg:"#F0F9FF", cat:"子音", sub:"摩擦音", label:"think の th", hint:"舌先を歯の間に挟んで息を出す（声なし）。", words:[{word:"think",phonetic:"/θɪŋk/",kana:"スィンク",meaning:"考える",highlight:"th"},{word:"three",phonetic:"/θriː/",kana:"スリー",meaning:"3",highlight:"th"},{word:"tooth",phonetic:"/tuːθ/",kana:"トゥース",meaning:"歯",highlight:"th"},{word:"through",phonetic:"/θruː/",kana:"スルー",meaning:"通り抜けて",highlight:"th"},{word:"both",phonetic:"/boʊθ/",kana:"ボウス",meaning:"両方",highlight:"th"},{word:"math",phonetic:"/mæθ/",kana:"マス",meaning:"数学",highlight:"th"},{word:"path",phonetic:"/pæθ/",kana:"パス",meaning:"道",highlight:"th"},{word:"north",phonetic:"/nɔːrθ/",kana:"ノース",meaning:"北",highlight:"th"},{word:"month",phonetic:"/mʌnθ/",kana:"マンス",meaning:"月",highlight:"th"},{word:"truth",phonetic:"/truːθ/",kana:"トゥルース",meaning:"真実",highlight:"th"},{word:"throat",phonetic:"/θroʊt/",kana:"スロウト",meaning:"のど",highlight:"th"},{word:"thick",phonetic:"/θɪk/",kana:"スィック",meaning:"厚い",highlight:"th"}], sentences:[{en:"Think through the truth of both paths this month.",ja:"今月この両方の道の真実をよく考えなさい。"},{en:"Three thick books sat on the northern shelf.",ja:"3冊の厚い本が北の棚に置かれていた。"},{en:"The athlete threw the ball with great strength.",ja:"そのアスリートは大きな力でボールを投げた。"},{en:"I thought about the theory throughout the month.",ja:"私はその月を通してずっとその理論について考えた。"},{en:"Both paths lead north through the thick forest.",ja:"両方の道が厚い森を通り北に向かっている。"}] },
+  { key:"ram", ipa:"/r/", kana:"ラ行", color:"#C2410C", bg:"#FFF7ED", cat:"子音", sub:"流音", label:"red の r", hint:"舌をどこにも触れずに浮かせて「ラ」。日本語のラとは全く別物。", words:[{word:"red",phonetic:"/red/",kana:"レッド",meaning:"赤",highlight:"r"},{word:"right",phonetic:"/raɪt/",kana:"ライト",meaning:"正しい",highlight:"r"},{word:"road",phonetic:"/roʊd/",kana:"ロウド",meaning:"道",highlight:"r"},{word:"run",phonetic:"/rʌn/",kana:"ラン",meaning:"走る",highlight:"r"},{word:"bring",phonetic:"/brɪŋ/",kana:"ブリング",meaning:"持ってくる",highlight:"r"},{word:"great",phonetic:"/ɡreɪt/",kana:"グレイト",meaning:"偉大な",highlight:"r"},{word:"friend",phonetic:"/frend/",kana:"フレンド",meaning:"友達",highlight:"r"},{word:"practice",phonetic:"/præktɪs/",kana:"プラクティス",meaning:"練習",highlight:"r"},{word:"pretty",phonetic:"/prɪti/",kana:"プリティ",meaning:"きれいな",highlight:"r"},{word:"really",phonetic:"/riːli/",kana:"リーリー",meaning:"本当に",highlight:"r"},{word:"cream",phonetic:"/kriːm/",kana:"クリーム",meaning:"クリーム",highlight:"r"},{word:"problem",phonetic:"/prɑbləm/",kana:"プロブレム",meaning:"問題",highlight:"r"}], sentences:[{en:"Run right down the road to bring your red friend.",ja:"赤い友人を連れてくるために道を正しく走りなさい。"},{en:"Really practice the right pronunciation every day.",ja:"毎日正しい発音を本当に練習しなさい。"},{en:"The pretty cream rose grew along the grey road.",ja:"きれいなクリームのバラが灰色の道沿いに育った。"},{en:"Great friends bring great problems and great rewards.",ja:"素晴らしい友人は大きな問題と大きな報酬をもたらす。"},{en:"Press your tongue right to practice the R sound.",ja:"R音を練習するために舌を正しく押さえなさい。"}] },
+  { key:"lsnd", ipa:"/l/", kana:"ラ行", color:"#15803D", bg:"#F0FDF4", cat:"子音", sub:"流音", label:"love の l", hint:"舌先を上歯の裏につけて「ラ」。Rとは舌の位置が全く違う。", words:[{word:"love",phonetic:"/lʌv/",kana:"ラヴ",meaning:"愛",highlight:"l"},{word:"light",phonetic:"/laɪt/",kana:"ライト",meaning:"光",highlight:"l"},{word:"feel",phonetic:"/fiːl/",kana:"フィール",meaning:"感じる",highlight:"l"},{word:"blue",phonetic:"/bluː/",kana:"ブルー",meaning:"青",highlight:"l"},{word:"place",phonetic:"/pleɪs/",kana:"プレイス",meaning:"場所",highlight:"l"},{word:"clear",phonetic:"/klɪr/",kana:"クリア",meaning:"明確な",highlight:"l"},{word:"slowly",phonetic:"/sloʊli/",kana:"スロウリー",meaning:"ゆっくり",highlight:"l"},{word:"tall",phonetic:"/tɔːl/",kana:"トール",meaning:"背が高い",highlight:"l"},{word:"full",phonetic:"/fʊl/",kana:"フル",meaning:"いっぱい",highlight:"l"},{word:"wall",phonetic:"/wɔːl/",kana:"ウォール",meaning:"壁",highlight:"l"},{word:"help",phonetic:"/help/",kana:"ヘルプ",meaning:"助ける",highlight:"l"},{word:"cool",phonetic:"/kuːl/",kana:"クール",meaning:"涼しい",highlight:"l"}], sentences:[{en:"Tell me clearly about that small blue lake.",ja:"あの小さな青い湖についてはっきり教えてください。"},{en:"I feel the cool light slowly fill the tall hall.",ja:"涼しい光が高い廊下をゆっくり満たすのを感じる。"},{en:"Love always helps people feel less alone.",ja:"愛はいつも人々が孤独を感じないよう助けてくれる。"},{en:"The full wall of blue flowers looked lovely.",ja:"青い花でいっぱいの壁はとても美しかった。"},{en:"Please help me place these flowers in the bowl.",ja:"これらの花をボウルに入れるのを手伝ってください。"}] },
+  { key:"vsnd", ipa:"/v/", kana:"ヴ", color:"#7C2D12", bg:"#FFF7ED", cat:"子音", sub:"摩擦音", label:"very の v", hint:"上の前歯を下唇に当てて振動させる。Bとは全く違う音。", words:[{word:"very",phonetic:"/veri/",kana:"ヴェリー",meaning:"とても",highlight:"v"},{word:"have",phonetic:"/hæv/",kana:"ハヴ",meaning:"持っている",highlight:"v"},{word:"love",phonetic:"/lʌv/",kana:"ラヴ",meaning:"愛",highlight:"v"},{word:"five",phonetic:"/faɪv/",kana:"ファイヴ",meaning:"5",highlight:"v"},{word:"voice",phonetic:"/vɔɪs/",kana:"ヴォイス",meaning:"声",highlight:"v"},{word:"value",phonetic:"/vælju/",kana:"ヴァリュー",meaning:"価値",highlight:"v"},{word:"move",phonetic:"/muːv/",kana:"ムーヴ",meaning:"動く",highlight:"v"},{word:"visit",phonetic:"/vɪzɪt/",kana:"ヴィジット",meaning:"訪問する",highlight:"v"},{word:"over",phonetic:"/oʊvər/",kana:"オウヴァー",meaning:"〜の上に",highlight:"v"},{word:"every",phonetic:"/evri/",kana:"エヴリー",meaning:"すべての",highlight:"v"},{word:"above",phonetic:"/əbʌv/",kana:"アバヴ",meaning:"上に",highlight:"v"},{word:"live",phonetic:"/lɪv/",kana:"リヴ",meaning:"住む",highlight:"v"}], sentences:[{en:"I very much value every visit above all.",ja:"私はすべての訪問をとても大切にしている。"},{en:"Move over and have five varieties of food.",ja:"どいて5種類の食べ物を食べなさい。"},{en:"Every voice has a very vital value.",ja:"すべての声はとても重要な価値を持っている。"},{en:"They live above the valley in vivid color.",ja:"彼らは鮮やかな色の谷の上に住んでいる。"},{en:"Ava loves to save every vintage novel.",ja:"エイバはすべてのヴィンテージ小説を保存するのが大好きだ。"}] },
+  { key:"shsn", ipa:"/ʃ/", kana:"シュ", color:"#5B21B6", bg:"#F5F3FF", cat:"子音", sub:"摩擦音", label:"she の sh", hint:"唇を前に少し突き出してシュ。", words:[{word:"she",phonetic:"/ʃiː/",kana:"シー",meaning:"彼女",highlight:"sh"},{word:"ship",phonetic:"/ʃɪp/",kana:"シップ",meaning:"船",highlight:"sh"},{word:"wash",phonetic:"/wɑʃ/",kana:"ウォッシュ",meaning:"洗う",highlight:"sh"},{word:"show",phonetic:"/ʃoʊ/",kana:"ショウ",meaning:"見せる",highlight:"sh"},{word:"push",phonetic:"/pʊʃ/",kana:"プッシュ",meaning:"押す",highlight:"sh"},{word:"fresh",phonetic:"/freʃ/",kana:"フレッシュ",meaning:"新鮮な",highlight:"sh"},{word:"social",phonetic:"/soʊʃl/",kana:"ソーシャル",meaning:"社会的な",highlight:"ti"},{word:"machine",phonetic:"/məʃiːn/",kana:"マシーン",meaning:"機械",highlight:"ch"},{word:"special",phonetic:"/speʃl/",kana:"スペシャル",meaning:"特別な",highlight:"ci"},{word:"fashion",phonetic:"/fæʃn/",kana:"ファッション",meaning:"流行",highlight:"sh"},{word:"finish",phonetic:"/fɪnɪʃ/",kana:"フィニッシュ",meaning:"終える",highlight:"sh"},{word:"shadow",phonetic:"/ʃædoʊ/",kana:"シャドウ",meaning:"影",highlight:"sh"}], sentences:[{en:"She showed a special social fashion machine.",ja:"彼女は特別な社会的なファッション機械を見せた。"},{en:"Push fresh fish into the shallow dish.",ja:"新鮮な魚を浅い皿に押し込みなさい。"},{en:"The shadow on the shore shifted with the sunshine.",ja:"岸の影が陽光とともに移動した。"},{en:"Finish washing the machine before the show.",ja:"ショーの前に機械を洗い終えなさい。"},{en:"She shared her passion for fashion on social media.",ja:"彼女はソーシャルメディアでファッションへの情熱を共有した。"}] },
+  { key:"ngsn", ipa:"/ŋ/", kana:"ング", color:"#166534", bg:"#F0FDF4", cat:"子音", sub:"鼻音", label:"sing の ng", hint:"舌の奥を上あごにつけたまま鼻から出す。最後に口を開けない。", words:[{word:"sing",phonetic:"/sɪŋ/",kana:"スィング",meaning:"歌う",highlight:"ng"},{word:"ring",phonetic:"/rɪŋ/",kana:"リング",meaning:"指輪",highlight:"ng"},{word:"long",phonetic:"/lɔːŋ/",kana:"ロング",meaning:"長い",highlight:"ng"},{word:"bring",phonetic:"/brɪŋ/",kana:"ブリング",meaning:"持ってくる",highlight:"ng"},{word:"thing",phonetic:"/θɪŋ/",kana:"スィング",meaning:"もの",highlight:"ng"},{word:"morning",phonetic:"/mɔːrnɪŋ/",kana:"モーニング",meaning:"朝",highlight:"ng"},{word:"walking",phonetic:"/wɔːkɪŋ/",kana:"ウォーキング",meaning:"歩く",highlight:"ng"},{word:"running",phonetic:"/rʌnɪŋ/",kana:"ランニング",meaning:"走ること",highlight:"ng"},{word:"song",phonetic:"/sɔːŋ/",kana:"ソング",meaning:"歌",highlight:"ng"},{word:"young",phonetic:"/jʌŋ/",kana:"ヤング",meaning:"若い",highlight:"ng"},{word:"strong",phonetic:"/strɔːŋ/",kana:"ストロング",meaning:"強い",highlight:"ng"},{word:"tongue",phonetic:"/tʌŋ/",kana:"タング",meaning:"舌",highlight:"ng"}], sentences:[{en:"Sing a long song every morning while walking.",ja:"毎朝歩きながら長い歌を歌いなさい。"},{en:"The young king rang the long bronze ring.",ja:"若い王が長い青銅の鐘を鳴らした。"},{en:"Running and singing are both strong morning habits.",ja:"走ることと歌うことはどちらも強い朝の習慣だ。"},{en:"Bring a strong thing to hang along the ceiling.",ja:"天井に掛けるための強いものを持ってきなさい。"},{en:"The young singer tongue moved along the long song.",ja:"若い歌手の舌が長い歌に沿って動いた。"}] },
+,
+  { key:"ii", ipa:"/iː/", kana:"イー", color:"#9333EA", bg:"#FAF5FF", cat:"母音", sub:"長母音", label:"feet の ee",
+    hint:"口を横に引いて長く「イー」。日本語のイより唇を強く横に引く。",
+    words:[
+      {word:"feet",phonetic:"/fiːt/",kana:"フィート",meaning:"足（複数）",highlight:"ee"},
+      {word:"see",phonetic:"/siː/",kana:"スィー",meaning:"見る",highlight:"ee"},
+      {word:"tree",phonetic:"/triː/",kana:"トゥリー",meaning:"木",highlight:"ee"},
+      {word:"need",phonetic:"/niːd/",kana:"ニード",meaning:"必要とする",highlight:"ee"},
+      {word:"team",phonetic:"/tiːm/",kana:"ティーム",meaning:"チーム",highlight:"ea"},
+      {word:"eat",phonetic:"/iːt/",kana:"イート",meaning:"食べる",highlight:"ea"},
+      {word:"green",phonetic:"/ɡriːn/",kana:"グリーン",meaning:"緑",highlight:"ee"},
+      {word:"sleep",phonetic:"/sliːp/",kana:"スリープ",meaning:"眠る",highlight:"ee"},
+      {word:"keep",phonetic:"/kiːp/",kana:"キープ",meaning:"保つ",highlight:"ee"},
+      {word:"beach",phonetic:"/biːtʃ/",kana:"ビーチ",meaning:"ビーチ",highlight:"ea"},
+      {word:"people",phonetic:"/piːpl/",kana:"ピープル",meaning:"人々",highlight:"eo"},
+      {word:"speak",phonetic:"/spiːk/",kana:"スピーク",meaning:"話す",highlight:"ea"},
+    ],
+    sentences:[
+      {en:"The green trees sleep near the beach.",ja:"緑の木々がビーチの近くで眠っている。"},
+      {en:"We need to eat and keep the team happy.",ja:"私たちはチームを幸せに保つために食べる必要がある。"},
+      {en:"She speaks freely to people she meets.",ja:"彼女は会う人々に自由に話す。"},
+      {en:"Please keep your feet off the seat.",ja:"座席に足を乗せないでください。"},
+      {en:"The team needs three weeks to complete it.",ja:"チームはそれを完成させるのに3週間必要だ。"},
+    ]
+  },
+  { key:"ih", ipa:"/ɪ/", kana:"イ", color:"#DB2777", bg:"#FDF2F8", cat:"母音", sub:"短母音", label:"bit の i",
+    hint:"力を抜いた短い「イ」。/iː/より口をゆるめて短く。",
+    words:[
+      {word:"bit",phonetic:"/bɪt/",kana:"ビット",meaning:"少し",highlight:"i"},
+      {word:"sit",phonetic:"/sɪt/",kana:"スィット",meaning:"座る",highlight:"i"},
+      {word:"big",phonetic:"/bɪɡ/",kana:"ビッグ",meaning:"大きい",highlight:"i"},
+      {word:"him",phonetic:"/hɪm/",kana:"ヒム",meaning:"彼を",highlight:"i"},
+      {word:"fish",phonetic:"/fɪʃ/",kana:"フィッシュ",meaning:"魚",highlight:"i"},
+      {word:"fill",phonetic:"/fɪl/",kana:"フィル",meaning:"満たす",highlight:"i"},
+      {word:"will",phonetic:"/wɪl/",kana:"ウィル",meaning:"〜だろう",highlight:"i"},
+      {word:"live",phonetic:"/lɪv/",kana:"リヴ",meaning:"住む",highlight:"i"},
+      {word:"give",phonetic:"/ɡɪv/",kana:"ギヴ",meaning:"与える",highlight:"i"},
+      {word:"quick",phonetic:"/kwɪk/",kana:"クウィック",meaning:"素早い",highlight:"ui"},
+      {word:"build",phonetic:"/bɪld/",kana:"ビルド",meaning:"建てる",highlight:"ui"},
+      {word:"bridge",phonetic:"/brɪdʒ/",kana:"ブリッジ",meaning:"橋",highlight:"i"},
+    ],
+    sentences:[
+      {en:"Give him a bit of fish to fill the dish.",ja:"皿を満たすために彼に少し魚をあげなさい。"},
+      {en:"Will you sit with him in the big building?",ja:"あなたは大きなビルで彼と一緒に座りますか？"},
+      {en:"She will give it a quick fix.",ja:"彼女はすぐに修正するだろう。"},
+      {en:"The big fish lives in the middle of the river.",ja:"大きな魚は川の真ん中に住んでいる。"},
+      {en:"It is a bit tricky to build this bridge.",ja:"この橋を建てるのは少し難しい。"},
+    ]
+  },
+  { key:"eh", ipa:"/ɛ/", kana:"エ", color:"#059669", bg:"#ECFDF5", cat:"母音", sub:"短母音", label:"bed の e",
+    hint:"口を少し開けて短く「エ」。日本語のエに近いが少し口が広い。",
+    words:[
+      {word:"bed",phonetic:"/bɛd/",kana:"ベッド",meaning:"ベッド",highlight:"e"},
+      {word:"red",phonetic:"/rɛd/",kana:"レッド",meaning:"赤",highlight:"e"},
+      {word:"ten",phonetic:"/tɛn/",kana:"テン",meaning:"10",highlight:"e"},
+      {word:"get",phonetic:"/ɡɛt/",kana:"ゲット",meaning:"得る",highlight:"e"},
+      {word:"let",phonetic:"/lɛt/",kana:"レット",meaning:"させる",highlight:"e"},
+      {word:"best",phonetic:"/bɛst/",kana:"ベスト",meaning:"最良の",highlight:"e"},
+      {word:"next",phonetic:"/nɛkst/",kana:"ネクスト",meaning:"次の",highlight:"e"},
+      {word:"friend",phonetic:"/frɛnd/",kana:"フレンド",meaning:"友達",highlight:"ie"},
+      {word:"head",phonetic:"/hɛd/",kana:"ヘッド",meaning:"頭",highlight:"ea"},
+      {word:"bread",phonetic:"/brɛd/",kana:"ブレッド",meaning:"パン",highlight:"ea"},
+      {word:"ready",phonetic:"/rɛdi/",kana:"レディ",meaning:"準備できた",highlight:"ea"},
+      {word:"said",phonetic:"/sɛd/",kana:"セッド",meaning:"言った",highlight:"ai"},
+    ],
+    sentences:[
+      {en:"Get ready and let me check the red bed.",ja:"準備して、赤いベッドを確認させてください。"},
+      {en:"My best friend said she was ready for the next step.",ja:"親友は次のステップの準備ができていると言った。"},
+      {en:"He left ten pieces of bread on the shelf.",ja:"彼は棚に10枚のパンを残した。"},
+      {en:"Let her rest her head on the fresh bed.",ja:"彼女に新鮮なベッドで頭を休めさせなさい。"},
+      {en:"Get the best bread and set it on the desk.",ja:"最高のパンを手に入れて机の上に置きなさい。"},
+    ]
+  },
+  { key:"uu", ipa:"/uː/", kana:"ウー", color:"#0284C7", bg:"#F0F9FF", cat:"母音", sub:"長母音", label:"moon の oo",
+    hint:"唇を丸めて前に突き出して長く「ウー」。",
+    words:[
+      {word:"moon",phonetic:"/muːn/",kana:"ムーン",meaning:"月",highlight:"oo"},
+      {word:"food",phonetic:"/fuːd/",kana:"フード",meaning:"食べ物",highlight:"oo"},
+      {word:"school",phonetic:"/skuːl/",kana:"スクール",meaning:"学校",highlight:"oo"},
+      {word:"blue",phonetic:"/bluː/",kana:"ブルー",meaning:"青",highlight:"ue"},
+      {word:"true",phonetic:"/truː/",kana:"トゥルー",meaning:"本当の",highlight:"ue"},
+      {word:"you",phonetic:"/juː/",kana:"ユー",meaning:"あなた",highlight:"ou"},
+      {word:"too",phonetic:"/tuː/",kana:"トゥー",meaning:"〜も",highlight:"oo"},
+      {word:"room",phonetic:"/ruːm/",kana:"ルーム",meaning:"部屋",highlight:"oo"},
+      {word:"move",phonetic:"/muːv/",kana:"ムーヴ",meaning:"動く",highlight:"o"},
+      {word:"lose",phonetic:"/luːz/",kana:"ルーズ",meaning:"失う",highlight:"o"},
+      {word:"choose",phonetic:"/tʃuːz/",kana:"チューズ",meaning:"選ぶ",highlight:"oo"},
+      {word:"through",phonetic:"/θruː/",kana:"スルー",meaning:"通り抜けて",highlight:"ough"},
+    ],
+    sentences:[
+      {en:"The moon is blue through the school room window.",ja:"学校の部屋の窓から見ると月が青い。"},
+      {en:"Choose the true food you need to fuel your move.",ja:"あなたの動きを燃料にするために必要な本当の食べ物を選びなさい。"},
+      {en:"You too can rule the room with the right tools.",ja:"あなたも正しいツールで部屋を支配できる。"},
+      {en:"Who knew that fruit juice could boost your mood?",ja:"フルーツジュースが気分を高められるとは誰が知っていたか？"},
+      {en:"Move through the school and choose a cool room.",ja:"学校を通り抜けて涼しい部屋を選びなさい。"},
+    ]
+  },
+  { key:"uh", ipa:"/ʊ/", kana:"ウ", color:"#7C3AED", bg:"#F5F3FF", cat:"母音", sub:"短母音", label:"book の oo",
+    hint:"唇を軽く丸めて短く「ウ」。/uː/より力を抜く。",
+    words:[
+      {word:"book",phonetic:"/bʊk/",kana:"ブック",meaning:"本",highlight:"oo"},
+      {word:"cook",phonetic:"/kʊk/",kana:"クック",meaning:"料理する",highlight:"oo"},
+      {word:"look",phonetic:"/lʊk/",kana:"ルック",meaning:"見る",highlight:"oo"},
+      {word:"foot",phonetic:"/fʊt/",kana:"フット",meaning:"足",highlight:"oo"},
+      {word:"good",phonetic:"/ɡʊd/",kana:"グッド",meaning:"良い",highlight:"oo"},
+      {word:"wood",phonetic:"/wʊd/",kana:"ウッド",meaning:"木材",highlight:"oo"},
+      {word:"pull",phonetic:"/pʊl/",kana:"プル",meaning:"引く",highlight:"u"},
+      {word:"push",phonetic:"/pʊʃ/",kana:"プッシュ",meaning:"押す",highlight:"u"},
+      {word:"full",phonetic:"/fʊl/",kana:"フル",meaning:"いっぱい",highlight:"u"},
+      {word:"put",phonetic:"/pʊt/",kana:"プット",meaning:"置く",highlight:"u"},
+      {word:"could",phonetic:"/kʊd/",kana:"クッド",meaning:"〜できた",highlight:"oul"},
+      {word:"would",phonetic:"/wʊd/",kana:"ウッド",meaning:"〜だろう",highlight:"oul"},
+    ],
+    sentences:[
+      {en:"Look at the good book I put on the wooden shelf.",ja:"木製の棚に置いた良い本を見てください。"},
+      {en:"Could you pull the wool over his foot?",ja:"彼の足にウールをかぶせてくれますか？"},
+      {en:"The cook took a good look at the full cookbook.",ja:"料理人はいっぱいの料理本をじっくり見た。"},
+      {en:"Would you push the wooden chair into the nook?",ja:"木製の椅子を隅に押し込んでくれますか？"},
+      {en:"Put the book in the good spot if you could.",ja:"できれば本を良い場所に置いてください。"},
+    ]
+  },
+  { key:"aw", ipa:"/ɔː/", kana:"オー", color:"#B45309", bg:"#FFFBEB", cat:"母音", sub:"長母音", label:"law の aw",
+    hint:"口を縦に開けて唇を少し丸めながら長く「オー」。",
+    words:[
+      {word:"law",phonetic:"/lɔː/",kana:"ロー",meaning:"法律",highlight:"aw"},
+      {word:"call",phonetic:"/kɔːl/",kana:"コール",meaning:"呼ぶ",highlight:"al"},
+      {word:"walk",phonetic:"/wɔːk/",kana:"ウォーク",meaning:"歩く",highlight:"al"},
+      {word:"talk",phonetic:"/tɔːk/",kana:"トーク",meaning:"話す",highlight:"al"},
+      {word:"small",phonetic:"/smɔːl/",kana:"スモール",meaning:"小さい",highlight:"al"},
+      {word:"ball",phonetic:"/bɔːl/",kana:"ボール",meaning:"ボール",highlight:"al"},
+      {word:"fall",phonetic:"/fɔːl/",kana:"フォール",meaning:"落ちる",highlight:"al"},
+      {word:"water",phonetic:"/wɔːtər/",kana:"ウォーター",meaning:"水",highlight:"a"},
+      {word:"draw",phonetic:"/drɔː/",kana:"ドロー",meaning:"描く",highlight:"aw"},
+      {word:"cause",phonetic:"/kɔːz/",kana:"コーズ",meaning:"原因",highlight:"au"},
+      {word:"thought",phonetic:"/θɔːt/",kana:"ソート",meaning:"考え",highlight:"ough"},
+      {word:"always",phonetic:"/ɔːlweɪz/",kana:"オールウェイズ",meaning:"いつも",highlight:"al"},
+    ],
+    sentences:[
+      {en:"Walk and talk slowly according to the law.",ja:"法律に従ってゆっくり歩いて話しなさい。"},
+      {en:"Call me when the small ball falls in the water.",ja:"小さいボールが水に落ちたら電話してください。"},
+      {en:"She always draws the cause of the fall.",ja:"彼女はいつも落下の原因を描く。"},
+      {en:"He thought the water was the cause of it all.",ja:"彼は水がすべての原因だと思った。"},
+      {en:"Always talk about what you thought during your walk.",ja:"散歩中に考えたことをいつも話しなさい。"},
+    ]
+  },
+  { key:"schwa", ipa:"/ə/", kana:"ア（弱）", color:"#6B7280", bg:"#F9FAFB", cat:"母音", sub:"弱母音", label:"about の a",
+    hint:"最も弱い音。口をほとんど動かさず「ア」。強調されない音節に現れる。",
+    words:[
+      {word:"about",phonetic:"/əbaʊt/",kana:"アバウト",meaning:"〜について",highlight:"a"},
+      {word:"around",phonetic:"/əraʊnd/",kana:"アラウンド",meaning:"〜の周りに",highlight:"a"},
+      {word:"again",phonetic:"/əɡɛn/",kana:"アゲン",meaning:"また",highlight:"a"},
+      {word:"ago",phonetic:"/əɡoʊ/",kana:"アゴウ",meaning:"〜前に",highlight:"a"},
+      {word:"alone",phonetic:"/əloʊn/",kana:"アロウン",meaning:"一人で",highlight:"a"},
+      {word:"away",phonetic:"/əweɪ/",kana:"アウェイ",meaning:"離れて",highlight:"a"},
+      {word:"above",phonetic:"/əbʌv/",kana:"アバヴ",meaning:"上に",highlight:"a"},
+      {word:"alive",phonetic:"/əlaɪv/",kana:"アライヴ",meaning:"生きている",highlight:"a"},
+      {word:"asleep",phonetic:"/əsliːp/",kana:"アスリープ",meaning:"眠っている",highlight:"a"},
+      {word:"teacher",phonetic:"/tiːtʃər/",kana:"ティーチャー",meaning:"先生",highlight:"er"},
+      {word:"banana",phonetic:"/bənænə/",kana:"バナナ",meaning:"バナナ",highlight:"a"},
+      {word:"sofa",phonetic:"/soʊfə/",kana:"ソウファ",meaning:"ソファ",highlight:"a"},
+    ],
+    sentences:[
+      {en:"About a year ago, she was alone and away.",ja:"約1年前、彼女は一人で離れた場所にいた。"},
+      {en:"The teacher fell asleep on the sofa again.",ja:"先生はまたソファで寝てしまった。"},
+      {en:"A banana a day keeps the doctor away.",ja:"毎日バナナを食べれば医者いらず。"},
+      {en:"She was alive and above the problem.",ja:"彼女は生きていて問題を乗り越えていた。"},
+      {en:"The idea came around again and again.",ja:"そのアイデアが何度も繰り返し浮かんできた。"},
+    ]
+  },
+  { key:"ay2", ipa:"/aɪ/", kana:"アイ", color:"#EA580C", bg:"#FFF7ED", cat:"母音", sub:"二重母音", label:"my の i",
+    hint:"「ア」から「イ」へ口を横に引きながら滑らかに移行。",
+    words:[
+      {word:"my",phonetic:"/maɪ/",kana:"マイ",meaning:"私の",highlight:"y"},
+      {word:"time",phonetic:"/taɪm/",kana:"タイム",meaning:"時間",highlight:"i"},
+      {word:"night",phonetic:"/naɪt/",kana:"ナイト",meaning:"夜",highlight:"igh"},
+      {word:"like",phonetic:"/laɪk/",kana:"ライク",meaning:"好き",highlight:"i"},
+      {word:"life",phonetic:"/laɪf/",kana:"ライフ",meaning:"人生",highlight:"i"},
+      {word:"find",phonetic:"/faɪnd/",kana:"ファインド",meaning:"見つける",highlight:"i"},
+      {word:"sky",phonetic:"/skaɪ/",kana:"スカイ",meaning:"空",highlight:"y"},
+      {word:"try",phonetic:"/traɪ/",kana:"トライ",meaning:"試みる",highlight:"y"},
+      {word:"high",phonetic:"/haɪ/",kana:"ハイ",meaning:"高い",highlight:"igh"},
+      {word:"white",phonetic:"/waɪt/",kana:"ワイト",meaning:"白い",highlight:"i"},
+      {word:"write",phonetic:"/raɪt/",kana:"ライト",meaning:"書く",highlight:"i"},
+      {word:"climb",phonetic:"/klaɪm/",kana:"クライム",meaning:"登る",highlight:"i"},
+    ],
+    sentences:[
+      {en:"I like to find my time under the night sky.",ja:"私は夜空の下で自分の時間を見つけるのが好きだ。"},
+      {en:"Try to climb high and write about your life.",ja:"高く登って自分の人生について書いてみなさい。"},
+      {en:"The white light shines bright on the right side.",ja:"白い光が右側に明るく輝いている。"},
+      {en:"My life might change by finding the right time.",ja:"正しい時間を見つけることで私の人生が変わるかもしれない。"},
+      {en:"I tried to fly high into the blue sky.",ja:"私は青い空に高く飛ぼうとした。"},
+    ]
+  },
+  { key:"ow2", ipa:"/aʊ/", kana:"アウ", color:"#0891B2", bg:"#ECFEFF", cat:"母音", sub:"二重母音", label:"now の ow",
+    hint:"「ア」から「ウ」へ口を丸めながら滑らかに移行。",
+    words:[
+      {word:"now",phonetic:"/naʊ/",kana:"ナウ",meaning:"今",highlight:"ow"},
+      {word:"how",phonetic:"/haʊ/",kana:"ハウ",meaning:"どのように",highlight:"ow"},
+      {word:"out",phonetic:"/aʊt/",kana:"アウト",meaning:"外に",highlight:"ou"},
+      {word:"house",phonetic:"/haʊs/",kana:"ハウス",meaning:"家",highlight:"ou"},
+      {word:"found",phonetic:"/faʊnd/",kana:"ファウンド",meaning:"見つけた",highlight:"ou"},
+      {word:"sound",phonetic:"/saʊnd/",kana:"サウンド",meaning:"音",highlight:"ou"},
+      {word:"town",phonetic:"/taʊn/",kana:"タウン",meaning:"町",highlight:"ow"},
+      {word:"down",phonetic:"/daʊn/",kana:"ダウン",meaning:"下に",highlight:"ow"},
+      {word:"cloud",phonetic:"/klaʊd/",kana:"クラウド",meaning:"雲",highlight:"ou"},
+      {word:"mouth",phonetic:"/maʊθ/",kana:"マウス",meaning:"口",highlight:"ou"},
+      {word:"south",phonetic:"/saʊθ/",kana:"サウス",meaning:"南",highlight:"ou"},
+      {word:"power",phonetic:"/paʊər/",kana:"パウアー",meaning:"力",highlight:"ow"},
+    ],
+    sentences:[
+      {en:"How did you find the house in the south of town?",ja:"どうやって町の南にある家を見つけたのですか？"},
+      {en:"The sound of clouds and rain came down now.",ja:"雲と雨の音が今降り注いだ。"},
+      {en:"Shout out loud about the power of your mouth.",ja:"あなたの口の力について大声で叫びなさい。"},
+      {en:"The crowd found out about the town going south.",ja:"群衆は町が南に向かっていることを知った。"},
+      {en:"Now is the hour to go out and face the crowd.",ja:"今こそ外に出て群衆と向き合う時だ。"},
+    ]
+  },
+  { key:"oi", ipa:"/ɔɪ/", kana:"オイ", color:"#D97706", bg:"#FFFBEB", cat:"母音", sub:"二重母音", label:"boy の oy",
+    hint:"「オ」から「イ」へ唇の丸みをほどきながら滑らかに移行。",
+    words:[
+      {word:"boy",phonetic:"/bɔɪ/",kana:"ボイ",meaning:"男の子",highlight:"oy"},
+      {word:"joy",phonetic:"/dʒɔɪ/",kana:"ジョイ",meaning:"喜び",highlight:"oy"},
+      {word:"toy",phonetic:"/tɔɪ/",kana:"トイ",meaning:"おもちゃ",highlight:"oy"},
+      {word:"oil",phonetic:"/ɔɪl/",kana:"オイル",meaning:"油",highlight:"oi"},
+      {word:"join",phonetic:"/dʒɔɪn/",kana:"ジョイン",meaning:"参加する",highlight:"oi"},
+      {word:"coin",phonetic:"/kɔɪn/",kana:"コイン",meaning:"コイン",highlight:"oi"},
+      {word:"point",phonetic:"/pɔɪnt/",kana:"ポイント",meaning:"指す",highlight:"oi"},
+      {word:"voice",phonetic:"/vɔɪs/",kana:"ヴォイス",meaning:"声",highlight:"oi"},
+      {word:"noise",phonetic:"/nɔɪz/",kana:"ノイズ",meaning:"騒音",highlight:"oi"},
+      {word:"choice",phonetic:"/tʃɔɪs/",kana:"チョイス",meaning:"選択",highlight:"oi"},
+      {word:"avoid",phonetic:"/əvɔɪd/",kana:"アヴォイド",meaning:"避ける",highlight:"oi"},
+      {word:"employ",phonetic:"/ɪmplɔɪ/",kana:"エンプロイ",meaning:"雇う",highlight:"oy"},
+    ],
+    sentences:[
+      {en:"The boy joined in the joy with a toy and a coin.",ja:"男の子はおもちゃとコインで喜びに参加した。"},
+      {en:"Her voice had a choice to avoid all the noise.",ja:"彼女の声はすべての騒音を避ける選択肢があった。"},
+      {en:"Point out the oil on the floor to avoid slipping.",ja:"滑らないように床の油を指摘しなさい。"},
+      {en:"He enjoyed the royal choice of voice.",ja:"彼は王室の声の選択を楽しんだ。"},
+      {en:"The boy made a joyful noise to join the choir.",ja:"男の子は合唱団に参加するために喜びの歌声を上げた。"},
+    ]
+  },
+  { key:"fsnd", ipa:"/f/", kana:"ファ行", color:"#7C3AED", bg:"#F5F3FF", cat:"子音", sub:"摩擦音", label:"fish の f",
+    hint:"上の前歯を下唇に当てて息を出す（声なし）。/v/の無声版。",
+    words:[
+      {word:"fish",phonetic:"/fɪʃ/",kana:"フィッシュ",meaning:"魚",highlight:"f"},
+      {word:"fun",phonetic:"/fʌn/",kana:"ファン",meaning:"楽しみ",highlight:"f"},
+      {word:"face",phonetic:"/feɪs/",kana:"フェイス",meaning:"顔",highlight:"f"},
+      {word:"fall",phonetic:"/fɔːl/",kana:"フォール",meaning:"落ちる",highlight:"f"},
+      {word:"food",phonetic:"/fuːd/",kana:"フード",meaning:"食べ物",highlight:"f"},
+      {word:"from",phonetic:"/frɒm/",kana:"フロム",meaning:"〜から",highlight:"f"},
+      {word:"first",phonetic:"/fɜːrst/",kana:"ファースト",meaning:"最初の",highlight:"f"},
+      {word:"fast",phonetic:"/fæst/",kana:"ファスト",meaning:"速い",highlight:"f"},
+      {word:"feel",phonetic:"/fiːl/",kana:"フィール",meaning:"感じる",highlight:"f"},
+      {word:"phone",phonetic:"/foʊn/",kana:"フォウン",meaning:"電話",highlight:"ph"},
+      {word:"enough",phonetic:"/ɪnʌf/",kana:"イナフ",meaning:"十分な",highlight:"gh"},
+      {word:"life",phonetic:"/laɪf/",kana:"ライフ",meaning:"人生",highlight:"f"},
+    ],
+    sentences:[
+      {en:"Feel free to find fun food from the farm.",ja:"農場から楽しい食べ物を自由に見つけてください。"},
+      {en:"The fish fell off the flat surface fast.",ja:"魚は素早く平らな表面から落ちた。"},
+      {en:"Phone your friend if you feel enough fear.",ja:"十分な恐怖を感じたら友達に電話しなさい。"},
+      {en:"Life is full of fun if you face it first.",ja:"最初に向き合えば人生は楽しみで満ちている。"},
+      {en:"Fresh food from the farm fills life with flavor.",ja:"農場からの新鮮な食べ物が人生を味わいで満たす。"},
+    ]
+  },
+  { key:"ssnd", ipa:"/s/", kana:"サ行", color:"#0369A1", bg:"#F0F9FF", cat:"子音", sub:"摩擦音", label:"sun の s",
+    hint:"舌先を上の歯茎に近づけて息を出す。/z/の無声版。",
+    words:[
+      {word:"sun",phonetic:"/sʌn/",kana:"サン",meaning:"太陽",highlight:"s"},
+      {word:"sit",phonetic:"/sɪt/",kana:"スィット",meaning:"座る",highlight:"s"},
+      {word:"see",phonetic:"/siː/",kana:"スィー",meaning:"見る",highlight:"s"},
+      {word:"some",phonetic:"/sʌm/",kana:"サム",meaning:"いくつか",highlight:"s"},
+      {word:"say",phonetic:"/seɪ/",kana:"セイ",meaning:"言う",highlight:"s"},
+      {word:"same",phonetic:"/seɪm/",kana:"セイム",meaning:"同じ",highlight:"s"},
+      {word:"safe",phonetic:"/seɪf/",kana:"セイフ",meaning:"安全な",highlight:"s"},
+      {word:"smile",phonetic:"/smaɪl/",kana:"スマイル",meaning:"微笑む",highlight:"s"},
+      {word:"city",phonetic:"/sɪti/",kana:"スィティ",meaning:"都市",highlight:"c"},
+      {word:"nice",phonetic:"/naɪs/",kana:"ナイス",meaning:"素敵な",highlight:"c"},
+      {word:"place",phonetic:"/pleɪs/",kana:"プレイス",meaning:"場所",highlight:"c"},
+      {word:"inside",phonetic:"/ɪnsaɪd/",kana:"インサイド",meaning:"内側",highlight:"s"},
+    ],
+    sentences:[
+      {en:"Say something nice and smile in this safe space.",ja:"この安全な場所で素敵なことを言って微笑みなさい。"},
+      {en:"Some cities see the same sunrise every day.",ja:"いくつかの都市は毎日同じ日の出を見る。"},
+      {en:"She sat inside and said it was nice and safe.",ja:"彼女は内側に座り、素敵で安全だと言った。"},
+      {en:"See the sun and smile on this same summer day.",ja:"この同じ夏の日に太陽を見て微笑みなさい。"},
+      {en:"The city sets its pace in a safe and simple space.",ja:"その都市は安全でシンプルな空間にペースを設定する。"},
+    ]
+  },
+  { key:"zsnd", ipa:"/z/", kana:"ザ行", color:"#D97706", bg:"#FFFBEB", cat:"子音", sub:"摩擦音", label:"zoo の z",
+    hint:"舌先を上の歯茎に近づけて声を出す。/s/の有声版。",
+    words:[
+      {word:"zoo",phonetic:"/zuː/",kana:"ズー",meaning:"動物園",highlight:"z"},
+      {word:"zero",phonetic:"/zɪroʊ/",kana:"ズィロウ",meaning:"ゼロ",highlight:"z"},
+      {word:"zone",phonetic:"/zoʊn/",kana:"ゾウン",meaning:"地域",highlight:"z"},
+      {word:"is",phonetic:"/ɪz/",kana:"イズ",meaning:"〜です",highlight:"s"},
+      {word:"has",phonetic:"/hæz/",kana:"ハズ",meaning:"持っている",highlight:"s"},
+      {word:"was",phonetic:"/wɒz/",kana:"ウォズ",meaning:"〜だった",highlight:"s"},
+      {word:"these",phonetic:"/ðiːz/",kana:"ジーズ",meaning:"これら",highlight:"s"},
+      {word:"those",phonetic:"/ðoʊz/",kana:"ゾウズ",meaning:"あれら",highlight:"s"},
+      {word:"nose",phonetic:"/noʊz/",kana:"ノウズ",meaning:"鼻",highlight:"s"},
+      {word:"rose",phonetic:"/roʊz/",kana:"ロウズ",meaning:"バラ",highlight:"s"},
+      {word:"freeze",phonetic:"/friːz/",kana:"フリーズ",meaning:"凍る",highlight:"z"},
+      {word:"amazing",phonetic:"/əmeɪzɪŋ/",kana:"アメイジング",meaning:"すごい",highlight:"z"},
+    ],
+    sentences:[
+      {en:"The zoo has amazing animals in every zone.",ja:"動物園はすべての地域に驚くべき動物がいる。"},
+      {en:"This rose was zero degrees and started to freeze.",ja:"このバラは零度で凍り始めた。"},
+      {en:"Is it those bees buzzing near the rose?",ja:"バラの近くで羽音を立てているのはあのミツバチですか？"},
+      {en:"She was amazed by the frozen zone in the news.",ja:"彼女はニュースの凍った地域に驚いた。"},
+      {en:"These zones are amazing places to visit.",ja:"これらの地域は訪れるのに素晴らしい場所だ。"},
+    ]
+  },
+  { key:"zhsn", ipa:"/ʒ/", kana:"ジュ", color:"#BE185D", bg:"#FDF2F8", cat:"子音", sub:"摩擦音", label:"measure の s",
+    hint:"唇を少し丸めて「ジュ」。/ʃ/の有声版。英語では珍しい音。",
+    words:[
+      {word:"measure",phonetic:"/mɛʒər/",kana:"メジャー",meaning:"測る",highlight:"s"},
+      {word:"treasure",phonetic:"/trɛʒər/",kana:"トレジャー",meaning:"宝物",highlight:"s"},
+      {word:"pleasure",phonetic:"/plɛʒər/",kana:"プレジャー",meaning:"喜び",highlight:"s"},
+      {word:"usual",phonetic:"/juːʒuəl/",kana:"ユージュアル",meaning:"いつもの",highlight:"s"},
+      {word:"vision",phonetic:"/vɪʒən/",kana:"ヴィジョン",meaning:"ビジョン",highlight:"si"},
+      {word:"decision",phonetic:"/dɪsɪʒən/",kana:"ディスィジョン",meaning:"決断",highlight:"si"},
+      {word:"occasion",phonetic:"/əkeɪʒən/",kana:"アケイジョン",meaning:"機会",highlight:"si"},
+      {word:"television",phonetic:"/tɛlɪvɪʒən/",kana:"テレヴィジョン",meaning:"テレビ",highlight:"si"},
+      {word:"garage",phonetic:"/ɡərɑːʒ/",kana:"ガラージュ",meaning:"ガレージ",highlight:"ge"},
+      {word:"rouge",phonetic:"/ruːʒ/",kana:"ルージュ",meaning:"口紅",highlight:"ge"},
+      {word:"leisure",phonetic:"/liːʒər/",kana:"リージャー",meaning:"余暇",highlight:"s"},
+      {word:"exposure",phonetic:"/ɪkspoʊʒər/",kana:"エクスポウジャー",meaning:"露出",highlight:"s"},
+    ],
+    sentences:[
+      {en:"It is a pleasure to measure the treasure.",ja:"宝物を測るのは喜びだ。"},
+      {en:"The usual vision on television was a leisure show.",ja:"テレビのいつものビジョンはレジャー番組だった。"},
+      {en:"Her decision on this occasion was unusual.",ja:"この機会における彼女の決断は珍しいものだった。"},
+      {en:"The garage exposure gave him great pleasure.",ja:"ガレージの露出が彼に大きな喜びをもたらした。"},
+      {en:"Leisure time is a treasure beyond measure.",ja:"余暇の時間は計り知れないほど貴重なものだ。"},
+    ]
+  },
+  { key:"hsnd", ipa:"/h/", kana:"ハ行", color:"#059669", bg:"#ECFDF5", cat:"子音", sub:"摩擦音", label:"hat の h",
+    hint:"喉から息をそっと出す。日本語のハ行に近いが、より喉から出す感覚。",
+    words:[
+      {word:"hat",phonetic:"/hæt/",kana:"ハット",meaning:"帽子",highlight:"h"},
+      {word:"have",phonetic:"/hæv/",kana:"ハヴ",meaning:"持っている",highlight:"h"},
+      {word:"home",phonetic:"/hoʊm/",kana:"ホウム",meaning:"家",highlight:"h"},
+      {word:"help",phonetic:"/help/",kana:"ヘルプ",meaning:"助ける",highlight:"h"},
+      {word:"hand",phonetic:"/hænd/",kana:"ハンド",meaning:"手",highlight:"h"},
+      {word:"high",phonetic:"/haɪ/",kana:"ハイ",meaning:"高い",highlight:"h"},
+      {word:"hope",phonetic:"/hoʊp/",kana:"ホウプ",meaning:"希望",highlight:"h"},
+      {word:"hear",phonetic:"/hɪr/",kana:"ヒア",meaning:"聞く",highlight:"h"},
+      {word:"hold",phonetic:"/hoʊld/",kana:"ホウルド",meaning:"持つ",highlight:"h"},
+      {word:"happy",phonetic:"/hæpi/",kana:"ハッピー",meaning:"幸せな",highlight:"h"},
+      {word:"ahead",phonetic:"/əhɛd/",kana:"アヘッド",meaning:"前方に",highlight:"h"},
+      {word:"behind",phonetic:"/bɪhaɪnd/",kana:"ビハインド",meaning:"後ろに",highlight:"h"},
+    ],
+    sentences:[
+      {en:"Hold on and help him get ahead in his home.",ja:"持ちこたえて彼が家で前進するのを助けなさい。"},
+      {en:"Have high hopes and a happy heart.",ja:"高い希望と幸せな心を持ちなさい。"},
+      {en:"She heard his hand hit the high shelf.",ja:"彼女は彼の手が高い棚にぶつかるのを聞いた。"},
+      {en:"He held the hat behind his back at home.",ja:"彼は家で帽子を背中の後ろに持っていた。"},
+      {en:"Help him ahead by sharing his hidden hope.",ja:"彼の隠れた希望を分かち合って前進させてあげなさい。"},
+    ]
+  },
+  { key:"msnd", ipa:"/m/", kana:"マ行", color:"#16A34A", bg:"#F0FDF4", cat:"子音", sub:"鼻音", label:"man の m",
+    hint:"唇を閉じて鼻から音を出す。日本語のマ行に近い。",
+    words:[
+      {word:"man",phonetic:"/mæn/",kana:"マン",meaning:"男性",highlight:"m"},
+      {word:"make",phonetic:"/meɪk/",kana:"メイク",meaning:"作る",highlight:"m"},
+      {word:"more",phonetic:"/mɔːr/",kana:"モア",meaning:"もっと",highlight:"m"},
+      {word:"move",phonetic:"/muːv/",kana:"ムーヴ",meaning:"動く",highlight:"m"},
+      {word:"mind",phonetic:"/maɪnd/",kana:"マインド",meaning:"心",highlight:"m"},
+      {word:"month",phonetic:"/mʌnθ/",kana:"マンス",meaning:"月",highlight:"m"},
+      {word:"morning",phonetic:"/mɔːrnɪŋ/",kana:"モーニング",meaning:"朝",highlight:"m"},
+      {word:"meet",phonetic:"/miːt/",kana:"ミート",meaning:"会う",highlight:"m"},
+      {word:"music",phonetic:"/mjuːzɪk/",kana:"ミュージック",meaning:"音楽",highlight:"m"},
+      {word:"dream",phonetic:"/driːm/",kana:"ドリーム",meaning:"夢",highlight:"m"},
+      {word:"room",phonetic:"/ruːm/",kana:"ルーム",meaning:"部屋",highlight:"m"},
+      {word:"home",phonetic:"/hoʊm/",kana:"ホウム",meaning:"家",highlight:"m"},
+    ],
+    sentences:[
+      {en:"Make more music every morning in your mind.",ja:"毎朝心の中でもっと音楽を作りなさい。"},
+      {en:"Meet the man who moved the dream into reality.",ja:"夢を現実に動かした男性に会いなさい。"},
+      {en:"My mind is calm in the morning room.",ja:"朝の部屋では私の心が穏やかだ。"},
+      {en:"Come home and make memories month by month.",ja:"家に帰り月ごとに思い出を作りなさい。"},
+      {en:"Music moves the mind and makes the moment.",ja:"音楽は心を動かし瞬間を作る。"},
+    ]
+  },
+  { key:"nsnd", ipa:"/n/", kana:"ナ行", color:"#DC2626", bg:"#FEF2F2", cat:"子音", sub:"鼻音", label:"net の n",
+    hint:"舌先を上の歯茎につけて鼻から音を出す。日本語のナ行に近い。",
+    words:[
+      {word:"net",phonetic:"/nɛt/",kana:"ネット",meaning:"網",highlight:"n"},
+      {word:"not",phonetic:"/nɒt/",kana:"ノット",meaning:"〜ない",highlight:"n"},
+      {word:"now",phonetic:"/naʊ/",kana:"ナウ",meaning:"今",highlight:"n"},
+      {word:"name",phonetic:"/neɪm/",kana:"ネイム",meaning:"名前",highlight:"n"},
+      {word:"need",phonetic:"/niːd/",kana:"ニード",meaning:"必要とする",highlight:"n"},
+      {word:"next",phonetic:"/nɛkst/",kana:"ネクスト",meaning:"次の",highlight:"n"},
+      {word:"night",phonetic:"/naɪt/",kana:"ナイト",meaning:"夜",highlight:"n"},
+      {word:"nice",phonetic:"/naɪs/",kana:"ナイス",meaning:"素敵な",highlight:"n"},
+      {word:"know",phonetic:"/noʊ/",kana:"ノウ",meaning:"知る",highlight:"kn"},
+      {word:"begin",phonetic:"/bɪɡɪn/",kana:"ビギン",meaning:"始まる",highlight:"n"},
+      {word:"open",phonetic:"/oʊpən/",kana:"オウペン",meaning:"開ける",highlight:"n"},
+      {word:"nation",phonetic:"/neɪʃən/",kana:"ネイション",meaning:"国家",highlight:"n"},
+    ],
+    sentences:[
+      {en:"Now is not the night to know the nation's name.",ja:"今夜は国の名前を知る夜ではない。"},
+      {en:"Nice nations need new names by next November.",ja:"素敵な国々は次の11月までに新しい名前が必要だ。"},
+      {en:"Begin now and you will not need to wait until night.",ja:"今始めれば夜まで待つ必要はないだろう。"},
+      {en:"He knows the next nice place to open in the nation.",ja:"彼は国内で次にオープンする素敵な場所を知っている。"},
+      {en:"The nation needs open networks, not closed nets.",ja:"国家は閉じた網ではなくオープンなネットワークを必要としている。"},
+    ]
+  },
+  { key:"wsnd", ipa:"/w/", kana:"ワ行", color:"#2563EB", bg:"#EFF6FF", cat:"子音", sub:"半母音", label:"wet の w",
+    hint:"唇を丸めてすばやく「ウ」から次の母音へ移行。日本語のワとは違い唇を強く丸める。",
+    words:[
+      {word:"wet",phonetic:"/wɛt/",kana:"ウェット",meaning:"濡れた",highlight:"w"},
+      {word:"win",phonetic:"/wɪn/",kana:"ウィン",meaning:"勝つ",highlight:"w"},
+      {word:"way",phonetic:"/weɪ/",kana:"ウェイ",meaning:"道",highlight:"w"},
+      {word:"work",phonetic:"/wɜːrk/",kana:"ワーク",meaning:"働く",highlight:"w"},
+      {word:"walk",phonetic:"/wɔːk/",kana:"ウォーク",meaning:"歩く",highlight:"w"},
+      {word:"well",phonetic:"/wɛl/",kana:"ウェル",meaning:"上手に",highlight:"w"},
+      {word:"world",phonetic:"/wɜːrld/",kana:"ワールド",meaning:"世界",highlight:"w"},
+      {word:"water",phonetic:"/wɔːtər/",kana:"ウォーター",meaning:"水",highlight:"w"},
+      {word:"want",phonetic:"/wɒnt/",kana:"ウォント",meaning:"欲しい",highlight:"w"},
+      {word:"watch",phonetic:"/wɒtʃ/",kana:"ウォッチ",meaning:"見る",highlight:"w"},
+      {word:"woman",phonetic:"/wʊmən/",kana:"ウマン",meaning:"女性",highlight:"w"},
+      {word:"away",phonetic:"/əweɪ/",kana:"アウェイ",meaning:"離れて",highlight:"w"},
+    ],
+    sentences:[
+      {en:"Walk away when the water gets wet and wild.",ja:"水が濡れて荒れたら立ち去りなさい。"},
+      {en:"The woman works well in the wide world.",ja:"その女性は広い世界でうまく働いている。"},
+      {en:"We want to win and walk the right way.",ja:"私たちは勝って正しい道を歩みたい。"},
+      {en:"Watch the waves wash the wet wooden walls.",ja:"波が濡れた木の壁を洗い流すのを見なさい。"},
+      {en:"Work well and the world will reward you.",ja:"うまく働けば世界があなたに報いてくれる。"},
+    ]
+  },
+  { key:"jsnd2", ipa:"/j/", kana:"ヤ行", color:"#7C2D12", bg:"#FFF7ED", cat:"子音", sub:"半母音", label:"yes の y",
+    hint:"「イ」の口から素早く次の母音へ移行。日本語のヤ行に近い。",
+    words:[
+      {word:"yes",phonetic:"/jɛs/",kana:"イェス",meaning:"はい",highlight:"y"},
+      {word:"yet",phonetic:"/jɛt/",kana:"イェット",meaning:"まだ",highlight:"y"},
+      {word:"you",phonetic:"/juː/",kana:"ユー",meaning:"あなた",highlight:"y"},
+      {word:"year",phonetic:"/jɪr/",kana:"イヤー",meaning:"年",highlight:"y"},
+      {word:"young",phonetic:"/jʌŋ/",kana:"ヤング",meaning:"若い",highlight:"y"},
+      {word:"yellow",phonetic:"/jɛloʊ/",kana:"イェロウ",meaning:"黄色",highlight:"y"},
+      {word:"yard",phonetic:"/jɑːrd/",kana:"ヤード",meaning:"庭",highlight:"y"},
+      {word:"use",phonetic:"/juːz/",kana:"ユーズ",meaning:"使う",highlight:"u"},
+      {word:"yell",phonetic:"/jɛl/",kana:"イェル",meaning:"叫ぶ",highlight:"y"},
+      {word:"beyond",phonetic:"/bɪjɒnd/",kana:"ビヨンド",meaning:"〜を超えて",highlight:"y"},
+      {word:"yesterday",phonetic:"/jɛstərdeɪ/",kana:"イェスタデイ",meaning:"昨日",highlight:"y"},
+      {word:"yourself",phonetic:"/jɔːrsɛlf/",kana:"ユアセルフ",meaning:"あなた自身",highlight:"y"},
+    ],
+    sentences:[
+      {en:"Yes, you can use the yellow yard yourself.",ja:"はい、あなた自身で黄色い庭を使えます。"},
+      {en:"Yet the young man yelled beyond the yard.",ja:"しかし若い男性は庭の向こうまで叫んだ。"},
+      {en:"You have used your energy yet again this year.",ja:"あなたは今年もまたエネルギーを使い果たした。"},
+      {en:"Yesterday you said yes to the yellow house.",ja:"昨日あなたはその黄色い家にはいと言った。"},
+      {en:"Young people use their years well beyond the yard.",ja:"若者たちは庭を超えて自分の年月をうまく使う。"},
+    ]
+  },
+  { key:"psnd", ipa:"/p/", kana:"パ行", color:"#0E7490", bg:"#ECFEFF", cat:"子音", sub:"破裂音", label:"pen の p",
+    hint:"唇をしっかり閉じてから一気に息を出す（声なし）。",
+    words:[
+      {word:"pen",phonetic:"/pɛn/",kana:"ペン",meaning:"ペン",highlight:"p"},
+      {word:"put",phonetic:"/pʊt/",kana:"プット",meaning:"置く",highlight:"p"},
+      {word:"pay",phonetic:"/peɪ/",kana:"ペイ",meaning:"払う",highlight:"p"},
+      {word:"place",phonetic:"/pleɪs/",kana:"プレイス",meaning:"場所",highlight:"p"},
+      {word:"plan",phonetic:"/plæn/",kana:"プラン",meaning:"計画",highlight:"p"},
+      {word:"pull",phonetic:"/pʊl/",kana:"プル",meaning:"引く",highlight:"p"},
+      {word:"person",phonetic:"/pɜːrsən/",kana:"パーソン",meaning:"人",highlight:"p"},
+      {word:"power",phonetic:"/paʊər/",kana:"パウアー",meaning:"力",highlight:"p"},
+      {word:"picture",phonetic:"/pɪktʃər/",kana:"ピクチャー",meaning:"写真",highlight:"p"},
+      {word:"open",phonetic:"/oʊpən/",kana:"オウペン",meaning:"開ける",highlight:"p"},
+      {word:"top",phonetic:"/tɒp/",kana:"トップ",meaning:"頂上",highlight:"p"},
+      {word:"step",phonetic:"/stɛp/",kana:"ステップ",meaning:"歩み",highlight:"p"},
+    ],
+    sentences:[
+      {en:"Put the pen on top of the paper please.",ja:"紙の上にペンを置いてください。"},
+      {en:"Plan your steps and pay for a place with power.",ja:"歩みを計画し、力のある場所にお金を払いなさい。"},
+      {en:"The person took a picture at the top of the park.",ja:"その人は公園のてっぺんで写真を撮った。"},
+      {en:"Open up and pull the plan apart piece by piece.",ja:"オープンにして計画を一つ一つ分解しなさい。"},
+      {en:"Pay the person and pick up the package in person.",ja:"その人に払って直接荷物を受け取りなさい。"},
+    ]
+  },
+  { key:"bsnd", ipa:"/b/", kana:"バ行", color:"#166534", bg:"#F0FDF4", cat:"子音", sub:"破裂音", label:"bed の b",
+    hint:"唇をしっかり閉じてから一気に声を出す。/p/の有声版。",
+    words:[
+      {word:"bed",phonetic:"/bɛd/",kana:"ベッド",meaning:"ベッド",highlight:"b"},
+      {word:"big",phonetic:"/bɪɡ/",kana:"ビッグ",meaning:"大きい",highlight:"b"},
+      {word:"back",phonetic:"/bæk/",kana:"バック",meaning:"後ろ",highlight:"b"},
+      {word:"boy",phonetic:"/bɔɪ/",kana:"ボイ",meaning:"男の子",highlight:"b"},
+      {word:"book",phonetic:"/bʊk/",kana:"ブック",meaning:"本",highlight:"b"},
+      {word:"bring",phonetic:"/brɪŋ/",kana:"ブリング",meaning:"持ってくる",highlight:"b"},
+      {word:"build",phonetic:"/bɪld/",kana:"ビルド",meaning:"建てる",highlight:"b"},
+      {word:"begin",phonetic:"/bɪɡɪn/",kana:"ビギン",meaning:"始まる",highlight:"b"},
+      {word:"about",phonetic:"/əbaʊt/",kana:"アバウト",meaning:"〜について",highlight:"b"},
+      {word:"best",phonetic:"/bɛst/",kana:"ベスト",meaning:"最良の",highlight:"b"},
+      {word:"job",phonetic:"/dʒɒb/",kana:"ジョブ",meaning:"仕事",highlight:"b"},
+      {word:"club",phonetic:"/klʌb/",kana:"クラブ",meaning:"クラブ",highlight:"b"},
+    ],
+    sentences:[
+      {en:"Begin by bringing the big book back to bed.",ja:"大きな本をベッドに持って帰ることから始めなさい。"},
+      {en:"The best boy in the club builds with big blocks.",ja:"クラブで一番の男の子は大きなブロックで建てる。"},
+      {en:"About a big job: bring your best to begin.",ja:"大きな仕事について：始めるためにベストを尽くして。"},
+      {en:"Build back better by bringing your best back.",ja:"ベストを持ち帰ってより良く再建しなさい。"},
+      {en:"The big club began a book about the best jobs.",ja:"大きなクラブが最高の仕事についての本を始めた。"},
+    ]
+  },
+  { key:"tsnd", ipa:"/t/", kana:"タ行", color:"#B45309", bg:"#FFFBEB", cat:"子音", sub:"破裂音", label:"ten の t",
+    hint:"舌先を上の歯茎にしっかりつけてから離す（声なし）。",
+    words:[
+      {word:"ten",phonetic:"/tɛn/",kana:"テン",meaning:"10",highlight:"t"},
+      {word:"top",phonetic:"/tɒp/",kana:"トップ",meaning:"頂上",highlight:"t"},
+      {word:"time",phonetic:"/taɪm/",kana:"タイム",meaning:"時間",highlight:"t"},
+      {word:"talk",phonetic:"/tɔːk/",kana:"トーク",meaning:"話す",highlight:"t"},
+      {word:"take",phonetic:"/teɪk/",kana:"テイク",meaning:"取る",highlight:"t"},
+      {word:"tell",phonetic:"/tɛl/",kana:"テル",meaning:"告げる",highlight:"t"},
+      {word:"team",phonetic:"/tiːm/",kana:"ティーム",meaning:"チーム",highlight:"t"},
+      {word:"today",phonetic:"/tədeɪ/",kana:"トゥデイ",meaning:"今日",highlight:"t"},
+      {word:"together",phonetic:"/təɡɛðər/",kana:"トゥゲザー",meaning:"一緒に",highlight:"t"},
+      {word:"town",phonetic:"/taʊn/",kana:"タウン",meaning:"町",highlight:"t"},
+      {word:"start",phonetic:"/stɑːrt/",kana:"スタート",meaning:"始める",highlight:"t"},
+      {word:"wait",phonetic:"/weɪt/",kana:"ウェイト",meaning:"待つ",highlight:"t"},
+    ],
+    sentences:[
+      {en:"Tell the team to take time together today.",ja:"今日チームが一緒に時間をとるよう告げなさい。"},
+      {en:"Talk to ten people at the top of the town.",ja:"町の頂上で10人と話しなさい。"},
+      {en:"Take the train to the top of the tall tower.",ja:"高い塔の頂上まで電車に乗りなさい。"},
+      {en:"Today the team starts to tell a totally true tale.",ja:"今日チームは完全に真実の話を話し始める。"},
+      {en:"Wait to talk until it is time to start.",ja:"始める時が来るまで話すのを待ちなさい。"},
+    ]
+  },
+  { key:"dsnd", ipa:"/d/", kana:"ダ行", color:"#C2410C", bg:"#FFF7ED", cat:"子音", sub:"破裂音", label:"dog の d",
+    hint:"舌先を上の歯茎にしっかりつけてから離す。/t/の有声版。",
+    words:[
+      {word:"dog",phonetic:"/dɒɡ/",kana:"ドッグ",meaning:"犬",highlight:"d"},
+      {word:"do",phonetic:"/duː/",kana:"ドゥー",meaning:"する",highlight:"d"},
+      {word:"day",phonetic:"/deɪ/",kana:"デイ",meaning:"日",highlight:"d"},
+      {word:"down",phonetic:"/daʊn/",kana:"ダウン",meaning:"下に",highlight:"d"},
+      {word:"door",phonetic:"/dɔːr/",kana:"ドア",meaning:"ドア",highlight:"d"},
+      {word:"drive",phonetic:"/draɪv/",kana:"ドライヴ",meaning:"運転する",highlight:"d"},
+      {word:"dream",phonetic:"/driːm/",kana:"ドリーム",meaning:"夢",highlight:"d"},
+      {word:"dark",phonetic:"/dɑːrk/",kana:"ダーク",meaning:"暗い",highlight:"d"},
+      {word:"dead",phonetic:"/dɛd/",kana:"デッド",meaning:"死んだ",highlight:"d"},
+      {word:"deep",phonetic:"/diːp/",kana:"ディープ",meaning:"深い",highlight:"d"},
+      {word:"and",phonetic:"/ænd/",kana:"アンド",meaning:"〜と",highlight:"d"},
+      {word:"land",phonetic:"/lænd/",kana:"ランド",meaning:"土地",highlight:"d"},
+    ],
+    sentences:[
+      {en:"The dog drives down the dark deep road.",ja:"犬が暗い深い道を下って運転する。"},
+      {en:"Do your dream and drive to the distant land.",ja:"夢を実現して遠い土地まで運転しなさい。"},
+      {en:"Day and dark take turns on the deep door of space.",ja:"昼と暗闇が宇宙の深い扉で交互に現れる。"},
+      {en:"Deep in the dead land a dog found the door.",ja:"死んだ土地の深くで犬がドアを見つけた。"},
+      {en:"Drive down and do your dream from this day on.",ja:"今日からドライブして夢を実現しなさい。"},
+    ]
+  },
+  { key:"ksnd", ipa:"/k/", kana:"カ行", color:"#1D4ED8", bg:"#EFF6FF", cat:"子音", sub:"破裂音", label:"cat の c",
+    hint:"舌の奥を上あごにつけてから一気に離す（声なし）。",
+    words:[
+      {word:"cat",phonetic:"/kæt/",kana:"キャット",meaning:"猫",highlight:"c"},
+      {word:"keep",phonetic:"/kiːp/",kana:"キープ",meaning:"保つ",highlight:"k"},
+      {word:"key",phonetic:"/kiː/",kana:"キー",meaning:"鍵",highlight:"k"},
+      {word:"call",phonetic:"/kɔːl/",kana:"コール",meaning:"呼ぶ",highlight:"c"},
+      {word:"come",phonetic:"/kʌm/",kana:"カム",meaning:"来る",highlight:"c"},
+      {word:"color",phonetic:"/kʌlər/",kana:"カラー",meaning:"色",highlight:"c"},
+      {word:"cold",phonetic:"/koʊld/",kana:"コウルド",meaning:"寒い",highlight:"c"},
+      {word:"cool",phonetic:"/kuːl/",kana:"クール",meaning:"涼しい",highlight:"c"},
+      {word:"cook",phonetic:"/kʊk/",kana:"クック",meaning:"料理する",highlight:"c"},
+      {word:"rock",phonetic:"/rɒk/",kana:"ロック",meaning:"岩",highlight:"ck"},
+      {word:"look",phonetic:"/lʊk/",kana:"ルック",meaning:"見る",highlight:"k"},
+      {word:"work",phonetic:"/wɜːrk/",kana:"ワーク",meaning:"働く",highlight:"k"},
+    ],
+    sentences:[
+      {en:"Keep the key to the cool kitchen clean.",ja:"涼しいキッチンの鍵を清潔に保ちなさい。"},
+      {en:"Come and cook in the cold color of the rock.",ja:"岩の冷たい色の中で来て料理しなさい。"},
+      {en:"Call back when you can and keep working.",ja:"できるときに折り返し電話して働き続けなさい。"},
+      {en:"The cold cat looked at the cracked rock.",ja:"冷たい猫は割れた岩を見つめた。"},
+      {en:"Cool colors come from keeping a calm look.",ja:"涼しい色は穏やかな表情を保つことから生まれる。"},
+    ]
+  },
+  { key:"gsnd", ipa:"/ɡ/", kana:"ガ行", color:"#9333EA", bg:"#FAF5FF", cat:"子音", sub:"破裂音", label:"go の g",
+    hint:"舌の奥を上あごにつけてから一気に離す。/k/の有声版。",
+    words:[
+      {word:"go",phonetic:"/ɡoʊ/",kana:"ゴウ",meaning:"行く",highlight:"g"},
+      {word:"get",phonetic:"/ɡɛt/",kana:"ゲット",meaning:"得る",highlight:"g"},
+      {word:"give",phonetic:"/ɡɪv/",kana:"ギヴ",meaning:"与える",highlight:"g"},
+      {word:"good",phonetic:"/ɡʊd/",kana:"グッド",meaning:"良い",highlight:"g"},
+      {word:"great",phonetic:"/ɡreɪt/",kana:"グレイト",meaning:"偉大な",highlight:"gr"},
+      {word:"grow",phonetic:"/ɡroʊ/",kana:"グロウ",meaning:"育つ",highlight:"gr"},
+      {word:"game",phonetic:"/ɡeɪm/",kana:"ゲイム",meaning:"ゲーム",highlight:"g"},
+      {word:"green",phonetic:"/ɡriːn/",kana:"グリーン",meaning:"緑",highlight:"gr"},
+      {word:"bag",phonetic:"/bæɡ/",kana:"バッグ",meaning:"バッグ",highlight:"g"},
+      {word:"big",phonetic:"/bɪɡ/",kana:"ビッグ",meaning:"大きい",highlight:"g"},
+      {word:"dog",phonetic:"/dɒɡ/",kana:"ドッグ",meaning:"犬",highlight:"g"},
+      {word:"leg",phonetic:"/lɛɡ/",kana:"レッグ",meaning:"足",highlight:"g"},
+    ],
+    sentences:[
+      {en:"Go get the green bag with the big gold gem.",ja:"大きな金の宝石の入った緑のバッグを取りに行きなさい。"},
+      {en:"Give the dog a good game in the great garden.",ja:"素晴らしい庭で犬に良いゲームをさせてあげなさい。"},
+      {en:"Grow great goals and go get them together.",ja:"大きな目標を育てて一緒に達成しに行きなさい。"},
+      {en:"The big dog grew and gave great energy.",ja:"大きな犬は成長して大きなエネルギーを与えた。"},
+      {en:"Go green and give a great gift to the globe.",ja:"環境に優しくして地球に素晴らしい贈り物をしなさい。"},
+    ]
+  },
+,
+  { key:"ear", ipa:"/ɪər/", kana:"イア", color:"#0E7490", bg:"#ECFEFF", cat:"母音", sub:"R母音", label:"ear の ear",
+    hint:"「イ」から「ア」へRを意識しながら滑らかに移行。舌を少し後ろに引く。",
+    words:[
+      {word:"ear",phonetic:"/ɪər/",kana:"イア",meaning:"耳",highlight:"ear"},
+      {word:"here",phonetic:"/hɪər/",kana:"ヒア",meaning:"ここに",highlight:"ere"},
+      {word:"near",phonetic:"/nɪər/",kana:"ニア",meaning:"近い",highlight:"ear"},
+      {word:"fear",phonetic:"/fɪər/",kana:"フィア",meaning:"恐れ",highlight:"ear"},
+      {word:"clear",phonetic:"/klɪər/",kana:"クリア",meaning:"明確な",highlight:"ear"},
+      {word:"hear",phonetic:"/hɪər/",kana:"ヒア",meaning:"聞こえる",highlight:"ear"},
+      {word:"year",phonetic:"/jɪər/",kana:"イヤ",meaning:"年",highlight:"ear"},
+      {word:"idea",phonetic:"/aɪdɪə/",kana:"アイディア",meaning:"アイデア",highlight:"ea"},
+      {word:"real",phonetic:"/rɪəl/",kana:"リアル",meaning:"本当の",highlight:"ea"},
+      {word:"appear",phonetic:"/əpɪər/",kana:"アピア",meaning:"現れる",highlight:"ear"},
+      {word:"career",phonetic:"/kərɪər/",kana:"カリア",meaning:"キャリア",highlight:"eer"},
+      {word:"volunteer",phonetic:"/vɒləntɪər/",kana:"ヴォランティア",meaning:"ボランティア",highlight:"eer"},
+    ],
+    sentences:[
+      {en:"I hear a clear sound near here every year.",ja:"私は毎年ここの近くではっきりとした音が聞こえる。"},
+      {en:"The idea to volunteer appeared clear and real.",ja:"ボランティアをするというアイデアが明確で現実的に現れた。"},
+      {en:"Fear not — your career will appear near here.",ja:"恐れるな——あなたのキャリアはここの近くに現れるだろう。"},
+      {en:"She appeared here last year with a real idea.",ja:"彼女は昨年本当のアイデアを持ってここに現れた。"},
+      {en:"Hear me clearly — it is near the end of the year.",ja:"はっきり聞いて——年の終わりが近づいている。"},
+    ]
+  },
+  { key:"air", ipa:"/eər/", kana:"エア", color:"#7C3AED", bg:"#F5F3FF", cat:"母音", sub:"R母音", label:"air の air",
+    hint:"「エ」から「ア」へRを意識しながら滑らかに移行。",
+    words:[
+      {word:"air",phonetic:"/eər/",kana:"エア",meaning:"空気",highlight:"air"},
+      {word:"care",phonetic:"/keər/",kana:"ケア",meaning:"気にかける",highlight:"are"},
+      {word:"wear",phonetic:"/weər/",kana:"ウェア",meaning:"着る",highlight:"ear"},
+      {word:"share",phonetic:"/ʃeər/",kana:"シェア",meaning:"分かち合う",highlight:"are"},
+      {word:"where",phonetic:"/weər/",kana:"ウェア",meaning:"どこに",highlight:"ere"},
+      {word:"there",phonetic:"/ðeər/",kana:"ゼア",meaning:"そこに",highlight:"ere"},
+      {word:"square",phonetic:"/skweər/",kana:"スクウェア",meaning:"広場",highlight:"are"},
+      {word:"prepare",phonetic:"/prɪpeər/",kana:"プリペア",meaning:"準備する",highlight:"are"},
+      {word:"repair",phonetic:"/rɪpeər/",kana:"リペア",meaning:"修理する",highlight:"air"},
+      {word:"fair",phonetic:"/feər/",kana:"フェア",meaning:"公平な",highlight:"air"},
+      {word:"pair",phonetic:"/peər/",kana:"ペア",meaning:"ペア",highlight:"air"},
+      {word:"compare",phonetic:"/kəmpeər/",kana:"コンペア",meaning:"比較する",highlight:"are"},
+    ],
+    sentences:[
+      {en:"Share the fresh air at the fair in the square.",ja:"広場の市で新鮮な空気を分かち合いなさい。"},
+      {en:"Wear a pair of shoes and prepare with care.",ja:"靴を一足履いて丁寧に準備しなさい。"},
+      {en:"Where there is fair air, compare and repair.",ja:"公平な空気のあるところで比較して修理しなさい。"},
+      {en:"She prepared to repair the rare square chair.",ja:"彼女は珍しい正方形の椅子を修理する準備をした。"},
+      {en:"Take care when you wear your hair down there.",ja:"そこで髪を下ろして着る時は気をつけなさい。"},
+    ]
+  },
+  { key:"oor", ipa:"/ʊər/", kana:"ウア", color:"#166534", bg:"#F0FDF4", cat:"母音", sub:"R母音", label:"tour の our",
+    hint:"「ウ」から「ア」へRを意識しながら滑らかに移行。唇を少し丸める。",
+    words:[
+      {word:"tour",phonetic:"/tʊər/",kana:"トゥア",meaning:"旅行",highlight:"our"},
+      {word:"poor",phonetic:"/pʊər/",kana:"プア",meaning:"貧しい",highlight:"oor"},
+      {word:"cure",phonetic:"/kjʊər/",kana:"キュア",meaning:"治す",highlight:"ure"},
+      {word:"sure",phonetic:"/ʃʊər/",kana:"シュア",meaning:"確かな",highlight:"ure"},
+      {word:"pure",phonetic:"/pjʊər/",kana:"ピュア",meaning:"純粋な",highlight:"ure"},
+      {word:"secure",phonetic:"/sɪkjʊər/",kana:"スィキュア",meaning:"安全な",highlight:"ure"},
+      {word:"mature",phonetic:"/mətjʊər/",kana:"マチュア",meaning:"成熟した",highlight:"ure"},
+      {word:"endure",phonetic:"/ɪndjʊər/",kana:"インデュア",meaning:"耐える",highlight:"ure"},
+      {word:"lure",phonetic:"/lʊər/",kana:"ルア",meaning:"誘う",highlight:"ure"},
+      {word:"moor",phonetic:"/mʊər/",kana:"ムア",meaning:"荒野",highlight:"oor"},
+      {word:"tourist",phonetic:"/tʊərɪst/",kana:"トゥアリスト",meaning:"観光客",highlight:"our"},
+      {word:"ensure",phonetic:"/ɪnʃʊər/",kana:"インシュア",meaning:"確保する",highlight:"ure"},
+    ],
+    sentences:[
+      {en:"The poor tourist was not sure about the tour.",ja:"貧しい観光客はツアーについて確信が持てなかった。"},
+      {en:"Ensure the pure cure is mature and secure.",ja:"純粋な治療法が成熟していて安全であることを確保しなさい。"},
+      {en:"The tour guide was sure we could endure the moor.",ja:"ツアーガイドは私たちが荒野に耐えられると確信していた。"},
+      {en:"I am sure the pure water will cure the poor man.",ja:"純粋な水が貧しい男を治癒することを確信している。"},
+      {en:"Secure a mature guide to ensure a safe tour.",ja:"安全なツアーを確保するために成熟したガイドを確保しなさい。"},
+    ]
+  },
+  { key:"yoo", ipa:"/juː/", kana:"ユー", color:"#DC2626", bg:"#FEF2F2", cat:"母音", sub:"長母音", label:"use の u",
+    hint:"「イ」の形から素早く「ウー」へ移行。/uː/の前に/j/が付く音。",
+    words:[
+      {word:"use",phonetic:"/juːz/",kana:"ユーズ",meaning:"使う",highlight:"u"},
+      {word:"huge",phonetic:"/hjuːdʒ/",kana:"ヒュージ",meaning:"巨大な",highlight:"u"},
+      {word:"cute",phonetic:"/kjuːt/",kana:"キュート",meaning:"可愛い",highlight:"u"},
+      {word:"few",phonetic:"/fjuː/",kana:"フュー",meaning:"少数の",highlight:"ew"},
+      {word:"new",phonetic:"/njuː/",kana:"ニュー",meaning:"新しい",highlight:"ew"},
+      {word:"view",phonetic:"/vjuː/",kana:"ヴュー",meaning:"眺め",highlight:"iew"},
+      {word:"music",phonetic:"/mjuːzɪk/",kana:"ミュージック",meaning:"音楽",highlight:"u"},
+      {word:"human",phonetic:"/hjuːmən/",kana:"ヒューマン",meaning:"人間",highlight:"u"},
+      {word:"menu",phonetic:"/mɛnjuː/",kana:"メニュー",meaning:"メニュー",highlight:"u"},
+      {word:"beauty",phonetic:"/bjuːti/",kana:"ビューティ",meaning:"美しさ",highlight:"eau"},
+      {word:"usual",phonetic:"/juːʒuəl/",kana:"ユージュアル",meaning:"いつもの",highlight:"u"},
+      {word:"fuel",phonetic:"/fjuːəl/",kana:"フューエル",meaning:"燃料",highlight:"ue"},
+    ],
+    sentences:[
+      {en:"Use the new menu to view a few beautiful dishes.",ja:"新しいメニューを使っていくつかの美しい料理を見てください。"},
+      {en:"A few humans find huge beauty in music.",ja:"少数の人間は音楽に巨大な美しさを見出す。"},
+      {en:"Use the usual fuel to get a better view.",ja:"いつもの燃料を使ってより良い眺めを手に入れなさい。"},
+      {en:"The cute human used a huge view as his fuel.",ja:"その可愛い人間は巨大な眺めを燃料として使った。"},
+      {en:"Few musicians use a new view to write beautiful music.",ja:"少数のミュージシャンが美しい音楽を書くために新しい視点を使う。"},
+    ]
+  },
+];
+const CATS = ["すべて","母音","子音"];
+const GEN_SYS = `You are an English pronunciation expert for Japanese learners. Generate fresh words and sentences for the given phoneme. Return ONLY raw JSON (no markdown): {"words":[{"word":"...","phonetic":"...","kana":"...","meaning":"...","highlight":"..."},...], "sentences":[{"en":"...","ja":"..."},...]} 12 words and 5 sentences. Each sentence should contain 2+ words with the target sound.`;
+
+const { useState, useEffect } = React;
+
+function speak(text, voiceName) {
+  if (!window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "en-US"; u.rate = 0.9;
+  const voices = window.speechSynthesis.getVoices();
+  const target = voices.find(v => v.name === voiceName);
+  if (target) u.voice = target;
+  window.speechSynthesis.speak(u);
+}
+
+function renderHighlight(word, highlight, color) {
+  if (!highlight) return React.createElement("span", null, word);
+  const idx = word.toLowerCase().indexOf(highlight.toLowerCase());
+  if (idx < 0) return React.createElement("span", null, word);
+  return React.createElement(React.Fragment, null,
+    React.createElement("span", null, word.slice(0, idx)),
+    React.createElement("span", {style:{color, borderBottom:`2px solid ${color}`, fontWeight:900}}, word.slice(idx, idx+highlight.length)),
+    React.createElement("span", null, word.slice(idx+highlight.length))
+  );
+}
+
+function Header({ selected, current, onBack, voices, selectedVoice, setSelectedVoice }) {
+  const e = React.createElement;
+  return e("div", {style:{background:"#fff", borderBottom:"1px solid #F0F0F0", padding:"18px 18px 14px", paddingTop:"max(18px, env(safe-area-inset-top, 18px))"}},
+    e("div", {style:{display:"flex", alignItems:"center", justifyContent:"space-between"}},
+      e("div", {style:{display:"flex", alignItems:"center", gap:10, marginBottom:4}},
+        e("div", {style:{width:34, height:34, borderRadius:9, background:"#EEF2FF", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0}},
+          e("span", {style:{fontSize:18}}, "🎯")
+        ),
+        e("div", null,
+          e("div", {style:{fontSize:9, letterSpacing:3, color:"#9CA3AF", textTransform:"uppercase", fontWeight:600}}, "Phoneme Drill"),
+          e("h1", {style:{margin:0, fontSize:19, fontWeight:700, color:"#111827", lineHeight:1.2}}, "発音練習アプリ")
+        )
+      ),
+      voices.length > 0 && e("select", {value:selectedVoice, onChange:ev => setSelectedVoice(ev.target.value), style:{fontSize:11, padding:"4px 6px", borderRadius:8, border:"1px solid #E5E7EB", background:"#F9FAFB", color:"#374151", cursor:"pointer", maxWidth:130, alignSelf:"flex-start", marginTop:4}},
+        voices.map(v => e("option", {key:v.name, value:v.name}, v.name.replace(/\s*\(.*?\)/g, "")))
+      )
+    ),
+    !selected && e("p", {style:{margin:"8px 0 0", fontSize:12, color:"#6B7280", lineHeight:1.6, paddingLeft:44}},
+      "音素を選ぶ → 単語・例文をすぐ表示。AIで別の例文も生成できます。"
+    ),
+    selected && current && e("div", {style:{marginTop:10, display:"flex", alignItems:"center", gap:8, paddingLeft:44}},
+      e("button", {onClick:onBack, style:{display:"flex", alignItems:"center", gap:4, padding:"4px 10px", borderRadius:20, border:"1px solid #E5E7EB", background:"#F9FAFB", fontSize:12, color:"#6B7280", cursor:"pointer", fontWeight:600}},
+        "← 一覧"
+      ),
+      e("div", {style:{display:"flex", alignItems:"center", gap:7, padding:"4px 12px", borderRadius:20, background:current.bg, border:`1px solid ${current.color}33`}},
+        e("span", {style:{fontSize:15, fontFamily:"Georgia,serif", fontWeight:900, color:current.color}}, current.ipa),
+        e("span", {style:{fontSize:11, color:"#D1D5DB"}}, "·"),
+        e("span", {style:{fontSize:12, color:"#374151", fontWeight:600}}, current.kana),
+        e("span", {style:{fontSize:11, color:"#D1D5DB"}}, "—"),
+        e("span", {style:{fontSize:11, color:"#9CA3AF"}}, current.label)
+      )
+    )
+  );
+}
+
+function App() {
+  const [selected, setSelected] = useState(null);
+  const [overrideData, setOverrideData] = useState({});
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [cat, setCat] = useState("すべて");
+  const [wordView, setWordView] = useState("grid");
+  const [flipped, setFlipped] = useState(new Set());
+  const [voices, setVoices] = useState([]);
+  const [selectedVoice, setSelectedVoice] = useState("");
+  const [apiKey, setApiKey] = useState(() => localStorage.getItem("pd_apikey") || "");
+  const [showKeyInput, setShowKeyInput] = useState(false);
+
+  useEffect(() => {
+    const load = () => {
+      const all = window.speechSynthesis.getVoices();
+      const en = all.filter(v => v.lang.startsWith("en"));
+      if (en.length > 0) { setVoices(en); setSelectedVoice(prev => prev || en[0].name); }
+    };
+    load();
+    window.speechSynthesis.onvoiceschanged = load;
+  }, []);
+
+  const saveKey = (k) => { setApiKey(k); localStorage.setItem("pd_apikey", k); };
+
+  const filtered = PHONEMES.filter(p => cat === "すべて" || p.cat === cat);
+  const current = selected ? {...selected, ...(overrideData[selected.key] || {})} : null;
+
+  const handleRefresh = async () => {
+    if (!selected) return;
+    if (!apiKey) { setShowKeyInput(true); return; }
+    setLoading(true); setError("");
+    try {
+      const r = await fetch("https://api.anthropic.com/v1/messages", {
+        method:"POST", headers:{"Content-Type":"application/json","x-api-key":apiKey,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+        body: JSON.stringify({model:"claude-sonnet-4-20250514", max_tokens:2000, system:GEN_SYS,
+          messages:[{role:"user", content:`Phoneme: ${selected.ipa} (${selected.kana}). Example: ${selected.label}. Generate fresh words and sentences.`}]})
+      });
+      const d = await r.json();
+      if (d.error) throw new Error(d.error.message);
+      const parsed = JSON.parse(d.content[0].text.replace(/```json|```/g,"").trim());
+      setOverrideData(prev => ({...prev, [selected.key]: parsed}));
+    } catch(err) { setError("生成に失敗しました: " + (err.message || "もう一度お試しください")); }
+    setLoading(false);
+  };
+
+  const toggleFlip = w => setFlipped(prev => { const n = new Set(prev); n.has(w) ? n.delete(w) : n.add(w); return n; });
+  const e = React.createElement;
+  const card = {background:"#fff", borderRadius:14, boxShadow:"0 1px 6px rgba(0,0,0,0.06)", border:"1px solid #F3F4F6"};
+
+  return e("div", {style:{maxWidth:600, margin:"0 auto", minHeight:"100vh", background:"#F5F6FA", paddingBottom:"max(60px, env(safe-area-inset-bottom, 60px))"}},
+    e(Header, {selected, current, onBack:()=>{setSelected(null);setError("");}, voices, selectedVoice, setSelectedVoice}),
+
+    // APIキー入力モーダル
+    showKeyInput && e("div", {style:{position:"fixed", inset:0, background:"rgba(0,0,0,0.5)", zIndex:100, display:"flex", alignItems:"center", justifyContent:"center", padding:20}},
+      e("div", {style:{...card, padding:20, width:"100%", maxWidth:400}},
+        e("div", {style:{fontSize:14, fontWeight:700, color:"#111827", marginBottom:8}}, "🔑 APIキーを入力"),
+        e("div", {style:{fontSize:11, color:"#6B7280", marginBottom:12}}, "Anthropic APIキーを入力してください。端末に保存されます。"),
+        e("input", {type:"password", placeholder:"sk-ant-...", defaultValue:apiKey,
+          id:"apikeyinput", style:{width:"100%", padding:"10px 12px", borderRadius:10, border:"1px solid #E5E7EB", fontSize:13, marginBottom:10}}),
+        e("div", {style:{display:"flex", gap:8}},
+          e("button", {onClick:()=>{
+            const v = document.getElementById("apikeyinput").value.trim();
+            if(v){ saveKey(v); setShowKeyInput(false); handleRefresh(); }
+          }, style:{flex:1, padding:"10px", borderRadius:10, background:"#6366F1", color:"#fff", border:"none", fontSize:13, fontWeight:700, cursor:"pointer"}}, "保存して生成"),
+          e("button", {onClick:()=>setShowKeyInput(false), style:{padding:"10px 16px", borderRadius:10, background:"#F3F4F6", color:"#6B7280", border:"none", fontSize:13, cursor:"pointer"}}, "キャンセル")
+        )
+      )
+    ),
+
+    e("div", {style:{padding:"14px 12px"}},
+      !selected && e(React.Fragment, null,
+        e("div", {style:{display:"flex", gap:6, marginBottom:12}},
+          CATS.map(c => e("button", {key:c, onClick:()=>setCat(c), style:{padding:"5px 14px", borderRadius:20, border:`1.5px solid ${cat===c?"#6366F1":"#E5E7EB"}`, background:cat===c?"#6366F1":"#fff", color:cat===c?"#fff":"#6B7280", fontSize:11, fontWeight:cat===c?700:400, cursor:"pointer"}}, c))
+        ),
+        e("div", {style:{display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:8}},
+          filtered.map(p => e("button", {key:p.key, className:"drill-card", onClick:()=>{setSelected(p);setFlipped(new Set());}, style:{...card, padding:"12px 8px", background:p.bg, cursor:"pointer", textAlign:"center", border:`1px solid ${p.color}22`}},
+            e("div", {style:{fontSize:22, fontFamily:"Georgia,serif", fontWeight:900, color:p.color, marginBottom:2}}, p.ipa),
+            e("div", {style:{fontSize:12, fontWeight:700, color:"#374151", marginBottom:2}}, p.kana),
+            e("div", {style:{fontSize:9, color:"#9CA3AF"}}, p.label),
+            e("div", {style:{marginTop:5, fontSize:9, color:p.color, background:"#fff", borderRadius:20, padding:"2px 8px", display:"inline-block", fontWeight:600, border:`1px solid ${p.color}33`}}, p.sub)
+          ))
+        )
+      ),
+
+      selected && current && e("div", {style:{animation:"fadeIn 0.25s ease"}},
+        e("div", {style:{...card, padding:"10px 13px", marginBottom:12, borderLeft:`3px solid ${current.color}`, background:current.bg, borderRadius:"0 12px 12px 0"}},
+          e("div", {style:{fontSize:10, color:current.color, fontWeight:700, marginBottom:3}}, "💡 発音のコツ"),
+          e("div", {style:{fontSize:12, color:"#374151", lineHeight:1.6}}, current.hint)
+        ),
+
+        e("div", {style:{marginBottom:14}},
+          e("div", {style:{display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:8}},
+            e("div", {style:{fontSize:11, fontWeight:700, color:"#374151"}}, `📚 練習単語 (${current.words?.length}語)`),
+            e("div", {style:{display:"flex", gap:4}},
+              ["grid","list"].map(v => e("button", {key:v, onClick:()=>setWordView(v), style:{padding:"3px 8px", borderRadius:6, border:`1px solid ${wordView===v?"#6366F1":"#E5E7EB"}`, background:wordView===v?"#6366F1":"#fff", color:wordView===v?"#fff":"#9CA3AF", fontSize:10, cursor:"pointer"}}, v==="grid"?"□□":"≡"))
+            )
+          ),
+          wordView==="grid"
+            ? e("div", {style:{display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:7}},
+                current.words?.map((w,i) => {
+                  const isF = flipped.has(w.word);
+                  return e("div", {key:i, onClick:()=>{toggleFlip(w.word); speak(w.word, selectedVoice);}, className:"drill-card", style:{...card, padding:"10px 8px", textAlign:"center", cursor:"pointer", border:`1px solid ${isF?current.color+"55":"#F0F0F0"}`, background:isF?current.bg:"#fff", minHeight:82, display:"flex", flexDirection:"column", justifyContent:"center", transition:"all 0.2s"}},
+                    !isF
+                      ? [e("div",{key:"w",style:{fontSize:16,fontFamily:"Georgia,serif",fontWeight:800,color:"#1F2937",marginBottom:3}}, renderHighlight(w.word,w.highlight,current.color)),
+                         e("div",{key:"p",style:{fontSize:10,color:"#9CA3AF"}},w.phonetic),
+                         e("div",{key:"h",style:{fontSize:8,color:"#D1D5DB",marginTop:2}},"タップで意味")]
+                      : [e("div",{key:"m",style:{fontSize:15,fontWeight:800,color:current.color,marginBottom:2}},w.meaning),
+                         e("div",{key:"k",style:{fontSize:10,color:"#6B7280"}},w.kana),
+                         e("div",{key:"ww",style:{fontSize:11,fontFamily:"Georgia,serif",color:"#9CA3AF",marginTop:2}},w.word)]
+                  );
+                })
+              )
+            : e("div", {style:{display:"flex", flexDirection:"column", gap:6}},
+                current.words?.map((w,i) => e("div", {key:i, style:{...card, padding:"10px 13px", display:"flex", alignItems:"center", gap:10}},
+                  e("div", {style:{width:34, height:34, borderRadius:8, background:current.bg, flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center", border:`1px solid ${current.color}33`}},
+                    e("span", {style:{fontSize:10, fontFamily:"Georgia,serif", fontWeight:900, color:current.color}}, current.ipa)
+                  ),
+                  e("div", {style:{flex:1}},
+                    e("div", {style:{fontSize:15, fontFamily:"Georgia,serif", fontWeight:800, color:"#1F2937"}}, renderHighlight(w.word, w.highlight, current.color)),
+                    e("div", {style:{fontSize:10, color:"#9CA3AF"}}, `${w.phonetic} · ${w.kana}`)
+                  ),
+                  e("div", {style:{fontSize:12, fontWeight:700, color:"#374151", flexShrink:0}}, w.meaning)
+                ))
+              )
+        ),
+
+        e("div", {style:{marginBottom:14}},
+          e("div", {style:{fontSize:11, fontWeight:700, color:"#374151", marginBottom:8}}, `✍️ 練習例文 (${current.sentences?.length}文)`),
+          e("div", {style:{display:"flex", flexDirection:"column", gap:8}},
+            current.sentences?.map((s,i) => e("div", {key:i, onClick:()=>speak(s.en, selectedVoice), style:{...card, padding:"13px 14px", borderLeft:`3px solid ${current.color}`, borderRadius:"0 12px 12px 0", cursor:"pointer"}},
+              e("div", {style:{fontSize:15, fontFamily:"Georgia,serif", lineHeight:2.2, marginBottom:6, wordBreak:"break-word"}},
+                s.en.split(/(\s+)/).map((tok,ti) => {
+                  const w2 = tok.trim().toLowerCase().replace(/[.,!?'"]/g,"");
+                  const isT = current.words?.some(wd => wd.word.toLowerCase() === w2);
+                  return e("span", {key:ti, style:{color:isT?current.color:"#1F2937", fontWeight:isT?800:400, borderBottom:isT?`2px solid ${current.color}`:"none"}}, tok);
+                })
+              ),
+              e("div", {style:{fontSize:12, color:"#6B7280", lineHeight:1.5, paddingTop:6, borderTop:"1px solid #F5F5F5"}}, "🇯🇵 " + s.ja)
+            ))
+          )
+        ),
+
+        error && e("div", {style:{marginBottom:10, padding:"10px 12px", background:"#FEF2F2", borderRadius:10, color:"#B91C1C", fontSize:12}}, error),
+
+        e("button", {onClick:handleRefresh, disabled:loading, style:{width:"100%", padding:"13px", borderRadius:14, border:`2px dashed ${loading?"#E5E7EB":current.color+"66"}`, background:loading?"#F9FAFB":current.bg, color:loading?"#9CA3AF":current.color, fontSize:13, fontWeight:700, cursor:loading?"default":"pointer", transition:"all 0.2s", display:"flex", alignItems:"center", justifyContent:"center", gap:8}},
+          loading
+            ? [e("span",{key:"s",style:{display:"inline-block",animation:"spin 1s linear infinite"}},"🔄"), " 生成中..."]
+            : [e("span",{key:"i"},"🔄"), " 別の単語・例文を生成する", e("span",{key:"a",style:{fontSize:10,opacity:0.6}},"(AI)")]
+        ),
+        overrideData[selected.key] && e("button", {onClick:()=>{setOverrideData(p=>{const n={...p};delete n[selected.key];return n});}, style:{width:"100%", marginTop:6, padding:"8px", borderRadius:10, border:"none", background:"transparent", color:"#9CA3AF", fontSize:11, cursor:"pointer"}}, "↩ 元の例文に戻す"),
+        apiKey && e("button", {onClick:()=>{saveKey("");setApiKey("");}, style:{width:"100%", marginTop:4, padding:"6px", borderRadius:10, border:"none", background:"transparent", color:"#D1D5DB", fontSize:10, cursor:"pointer"}}, "🔑 APIキーを変更")
+      )
+    )
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App));
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").then(r => console.log("SW registered")).catch(e => console.log("SW failed:", e));
+  });
+}
+</script>
+</body>
+</html>
